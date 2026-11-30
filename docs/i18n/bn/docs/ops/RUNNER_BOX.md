@@ -83,57 +83,20 @@ Runner-এর ডিফল্ট `KillMode=process` কোনো unit stop ব�
 কার্যকর হয় — **একবারে একটি runner, এবং শুধু সেটি idle থাকলেই** restart করুন; idle
 check এবং restart একই command-এ রাখুন।
 
-## পরিচালনার নিয়মাবলি
+## অপারেটিং নিয়ম
 
-- **একবারে একটি Turbopack build — label দ্বারা বলবৎ।** পূর্ণ Turbopack
-  `next build` চালানো প্রতিটি job `[self-hosted, omni-build]`-কে target করে, এবং কেবল **`omniroute-113-5`**-এরই ওই
-  label রয়েছে: `ci.yml`-এর `Build`, `npm-publish.yml`-এর `publish`, `nightly-v4-build`, `preview-artifact`,
-  nightly a11y build (#16853) এবং `docker-publish.yml`-এর **amd64** (BuildKit-এর ভেতরে webpack —
-  সেখানে Turbopack panic করেছিল, run 33253576569)। arm64 Docker leg-টি `ubuntu-24.04-arm`-এই থাকে।
-  `docker-publish`-এর amd64, `ci.yml`-এর `Build`-এর সঙ্গে `heavy-build-main` concurrency group
-  ভাগ করে (`cancel-in-progress: false`)। Docker Engine অবশ্যই `omniroute-113-5`-এ থাকতে হবে। দ্বিতীয় Turbopack
-  slot 78 GB-তে আঁটে না (2 × 33–37 GB এবং box-এর বাকি অংশ); দ্বিতীয় slot কেবল
-  webpack build-এর জন্যই নিরাপদ।
-- **Pull-request Build-গুলো hosted-এ চলে (2026-10-18)।** `ci.yml`-এর `Build` কেবল
-  `push` এবং `workflow_dispatch`-এর জন্য `omni-build`-এ পৌঁছায়; প্রতিটি `pull_request` (নিজস্ব origin বা fork) এবং `merge_group` Build
-  webpack-সহ `ubuntu-latest`-এ চলে। প্রতিটি নিজস্ব-origin PR slot-এ route করায়, একটি Turbopack
-  Build সেটি 29–58 min ধরে রাখত, 18টি Build সর্বোচ্চ 18 h পর্যন্ত queue-তে ছিল, এবং release line-এর নিজস্ব push Build
-  40টি job-এর মধ্যে একবার slot পেয়েছিল। Hosted-এ একই PR Build, PR-এর অন্যান্য
-  job-এর পাশাপাশি 8–12 min সময় নেয়। `npm-publish` যে bundler ship করে, সেই Turbopack release line-এ নিয়মিত ব্যবহৃত থাকে
-  default branch-এর nightly a11y build (04:41 UTC), slot-এ পৌঁছানো প্রতিটি push বা dispatch Build,
-  এবং `npm-publish` নিজেই চালানোর মাধ্যমে। `tests/unit/build/heavy-build-queue.test.ts`
-  চার-clause gate-টিকে স্থির রাখে।
-- **Turbopack slot-কে কখনোই তার পরিমাপ করা প্রয়োজনের চেয়ে ছোট করবেন না।** 2026-10-18 তারিখে 18:06-এ
-  `omni-release`-এর জন্য জায়গা করতে slot-টি 56G/60G থেকে 40G/44G-তে নামানো হয়েছিল। compile phase পুরো
-  run জুড়ে `MemoryHigh`-এ আটকে ছিল (memory PSI `full` 30–43 %), এবং একই cgroup ভাগ করা
-  `Runner.Listener` তার job renew করতে পারেনি। 2026-10-17-এর মালিকের নির্ধারিত 56G/60G একই
-  দিনে পুনরুদ্ধার করা হয়। ওই মানের নিচে build ব্যর্থ হয় না; এটি thrash করে, এবং job-টি হারিয়ে যায়।
-- **Release-Green-এর নিজস্ব slot রয়েছে (2026-10-18)।** তার আগে Release-Green-এর উভয় validation
-  `omni-build`-এ চলত: প্রতিটি push-এ (~10/hour, এক দিনে 100টি push run-এর মধ্যে 97টি কাজের মাঝপথে cancel হয়েছিল)
-  এবং দিনে তিনটি ~2 h পূর্ণ sweep-এ (05:29-এর sweep slot-এর জন্য 6 h অপেক্ষা করেছিল) — একমাত্র build
-  slot-এর ধারণক্ষমতার তুলনায় চাহিদা কয়েক গুণ বেশি ছিল এবং নিজস্ব-origin PR Build-গুলোকে ঘণ্টার পর ঘণ্টা অপেক্ষা করতে হতো।
-  `release-green` এবং `main-green` এখন `OMNIROUTE_USE_TURBOPACK=0`-সহ
-  `omni-release`-কে target করে (শুধু `omniroute-113-6`), এবং শুরু হয়ে যাওয়া run আর নতুন push-এর কারণে cancel হয় না (
-  pending slot এখনও অতিরিক্ত run-এর ঝড়কে সংকুচিত করে)। `tests/unit/build/runner-capacity-routing.test.ts`
-  routing, webpack switch এবং `omni-release`-এর কোনো কিছুই Turbopack দিয়ে build না হওয়ার শর্ত স্থির রাখে।
-- **হালকা pool: `omni-light`।** `omniroute-113` এবং `omniroute-113-2` সেই nightlies চালায়, যেগুলোর
-  শুধু backend-এর জন্য `next build` (~5–6 GB; webpack) এবং `quality.yml`-এর `lint-guard` প্রয়োজন। `omniroute-113`-এ
-  2026-10-18 পর্যন্ত `MemoryHigh=4G` ছিল — সেখানে promptfoo build memory reclaim করতে করতে 54 minutes
-  পার করেছিল; 8 GB throttling দূর করে।
-- **ইচ্ছাকৃতভাবেই listener কম রাখা হয়েছে।** 2026-08-29-এ চারটি OmniRoute unit disable করা হয়েছিল — প্রতিটি অতিরিক্ত
-  listener উপরের memory budget-এর আরেকজন tenant। janitor ceiling হলো 8 (cron-এ `MAX_ACTIVE_RUNNERS=8`): এটি box-এর
-  প্রতিটি `Runner.Listener` গণনা করে, এবং আমাদের পাঁচটির সঙ্গে OmniHeuris + OmniMind আরও দুটি যোগ করে।
-- **Unit ও Vitest job হোস্টেডেই থাকে।** `ci.yml` তার unit shard ও Vitest job-কে `[self-hosted, omni-ci]`-এ পাঠায় কেবল তখনই, যখন repository variable `vars.USE_VPS_TEST_RUNNER` হয় `true`, এবং তখনও কেবল একই repository-র `pull_request` run-এর জন্য; fork, `merge_group` ও push `ubuntu-latest`-এই থাকে (`tests/unit/vps-runner-variable-scope.test.ts`)। variable-টি এখন `false`। 2026-10-28-এ তিনটি 4-core `omni-ci` listener-এর `npm ci`-তে 250–270 s লেগেছিল এবং প্রতিটি unit shard 30 মিনিটের job সীমায় পৌঁছে গিয়েছিল, যেখানে একটি হোস্টেড shard-এ লাগে ~634 s; তখন box-এর load ছিল 17–24। listener-গুলো মুছে ফেলা হয়েছে। unit shard-এর উপযোগী আকারের listener ছাড়া variable-টি আবার চালু করবেন না।
-- **কোনো runner ব্যস্ত থাকা অবস্থায় কখনোই হাতে `/tmp` বা `_work` পরিষ্কার করবেন না।**
-  check ও delete-এর মাঝখানে বিরতিসহ check-then-delete করার কারণেই 2026-08-27-এ চলমান একটি Build job তার
-  `_work` হারিয়েছিল। janitor একই step-এ check এবং removal করে;
-  কাজটি তাকেই করতে দিন।
-- কোনো runner-কে job-এর মাঝখানে থামালে job-টি cancel হয় (সরাসরি পর্যবেক্ষিত): কেবল
-  তার listener-এর কোনো `Runner.Worker` child না থাকলেই `systemctl stop` চালান — এবং এটি একটিমাত্র command-এ করুন।
-- Workflow-গুলো অবশ্যই `/tmp`-তে artefact জমা করে রাখবে না (এটি RAM)। Download করুন
-  `$RUNNER_TEMP`-এ (disk-এ, runner-প্রতি আলাদা) — 1.3 GB-এর `next-build` artefact-টি tmpfs-এ নামতে 27–32
-  minutes নিয়েছিল, আর disk থেকে upload করতে 2 minutes লেগেছিল।
-- `.15` VPS শুধু homologation-এর জন্য — সেখানে কখনোই CI runner চলে না।
+- **একটি Turbopack বিল্ড এক সময়ে — লেবেল দ্বারা প্রয়োগ করা হয়।** একটি সম্পূর্ণ Turbopack `next build` চালিত প্রতিটি কাজ শুধুমাত্র `[self-hosted, omni-build]` লক্ষ্য করে**`omniroute-113-5`** সেই লেবেলটি বহন করে: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, the nightly a11y build (#16853) এবং `docker-publish.yml`** amd64** ( BuildKit — Turbopack ভিতরের ওয়েবপ্যাকটি সেখানে আতঙ্কিত, 33253576569 চালান)। আর্ম64 Docker পা `ubuntu-24.04-arm` এ থাকে। `docker-publish` amd64 `ci.yml` `Build` (`cancel-in-progress: false`) এর সাথে `heavy-build-main` কনকারেন্সি গ্রুপ শেয়ার করে। Docker ইঞ্জিন অবশ্যই `omniroute-113-5` এ থাকতে হবে। একটি দ্বিতীয় Turbopack স্লট 78 GB (2 × 33–37 GB প্লাস বাক্সের বাকি অংশ) ফিট করে না; একটি দ্বিতীয় স্লট শুধুমাত্র ওয়েবপ্যাক তৈরির জন্য নিরাপদ।
+- **পুল-অনুরোধ বিল্ডগুলি হোস্ট করা হয় (2026-10-18)।** `ci.yml` `Build` শুধুমাত্র `push` এবং `workflow_dispatch` জন্য `omni-build` এ পৌঁছায়; প্রতিটি `pull_request` (নিজের-অরিজিন বা কাঁটা) এবং `merge_group` বিল্ড ওয়েবপ্যাক সহ `ubuntu-latest` এ চলে। প্রতিটি নিজস্ব-অরিজিন PR স্লটে রুট করে, একটি Turbopack বিল্ড এটিকে 29-58 মিনিট ধরে রাখে, 18টি বিল্ডস 18 ঘন্টা পর্যন্ত সারিবদ্ধ থাকে এবং রিলিজ লাইনের নিজস্ব পুশ বিল্ড 40টি কাজের মধ্যে একবার স্লট পেয়েছে। হোস্ট করা, একই PR বিল্ডটি PR এর অন্যান্য কাজের পাশে 8-12 মিনিট সময় নেয়। Turbopack, বান্ডলার `npm-publish` জাহাজ, ডিফল্ট শাখার রাত্রিকালীন a11y বিল্ড (04:41 UTC) দ্বারা রিলিজ লাইনে অনুশীলন করে, স্লটে পৌঁছানো প্রতিটি পুশ বা ডিসপ্যাচ বিল্ড দ্বারা এবং `npm-publish` নিজেই। `tests/unit/build/heavy-build-queue.test.ts` চার ধারার গেট পিন করে।
+- **Turbopack স্লটকে কখনই তার পরিমাপ করা প্রয়োজনের নিচে সাইজ করবেন না।** 2026-10-18 তারিখে 18:06 এ স্লটটি 56G/60G থেকে 40G/44G এ নামিয়ে `omni-release` জন্য জায়গা তৈরি করা হয়েছিল। কম্পাইল ফেজটি পুরো রানের জন্য `MemoryHigh` এ বসেছিল (মেমরি PSI `full` 30–43 %), এবং `Runner.Listener`, যা cgroup ভাগ করে, তার কাজ পুনর্নবীকরণ করতে পারেনি। 2026-10-17 এর মালিকের 56G/60G একই দিনে পুনরুদ্ধার করা হয়েছিল। সেই মানের নীচে বিল্ড ব্যর্থ হয় না; এটা থ্রাশ, এবং কাজ হারিয়ে গেছে.
+- **রিলিজ-সবুজ এর নিজস্ব স্লট আছে (2026-10-18)।** ততক্ষণ পর্যন্ত উভয় রিলিজ-সবুজ বৈধতা `omni-build` তে চলত: প্রতিটি ধাক্কায় (~10/hour, 100টি পুশ রানের মধ্যে 97টি একদিনে মধ্য-কাজ বাতিল হয়েছে) এবং দিনে তিনটি ~ 2 ঘন্টা পূর্ণ সুইপ (05:29 সুইপ অপেক্ষা করা হয়েছিল) 6 ঘন্টার — একক নির্মাণের জন্য বেশ কয়েকটি ইউবস্ক্রাইব করা হয়েছিল বার বার এবং নিজস্ব-উৎস PR বিল্ডস ঘন্টার জন্য অপেক্ষা করেছে. `release-green` এবং `main-green` এখন `OMNIROUTE_USE_TURBOPACK=0` সাথে `omni-release` (শুধুমাত্র `omniroute-113-6` ) টার্গেট করে, এবং একটি শুরু হওয়া রান একটি নতুন ধাক্কার মাধ্যমে আর বাতিল করা হয় না (মুলতুবি স্লটটি এখনও ঝড়ে ভেঙে পড়ে)। `tests/unit/build/runner-capacity-routing.test.ts` রাউটিং, ওয়েবপ্যাক সুইচ পিন করে এবং `omni-release` এর কোনো কিছুই Turbopack দিয়ে তৈরি হয় না।
+- **হালকা পুল: `omni-light`।** `omniroute-113` এবং `omniroute-113-2` নাইটলি চালায় যেগুলির জন্য একটি ব্যাকএন্ড-শুধু `next build` (~ 5–6 GB; ওয়েবপ্যাক) এবং `quality.yml` `lint-guard` প্রয়োজন। `omniroute-113` 2026-10-18 — পর্যন্ত `MemoryHigh=4G` ছিল প্রম্পটফু বিল্ডটি সেখানে 54 মিনিটের মাধ্যমে পুনরায় দাবি করেছে; 8 GB থ্রটলিং সরিয়ে দেয়।
+- **উদ্দেশ্যমূলকভাবে কম শ্রোতা।** 2026-08-29 — এ চারটি OmniRoute ইউনিট নিষ্ক্রিয় করা হয়েছে প্রতিটি অতিরিক্ত শ্রোতা উপরের মেমরি বাজেটের জন্য অন্য ভাড়াটে। দারোয়ানের সিলিং হল 8 (`MAX_ACTIVE_RUNNERS=8` in cron): এটি বাক্সের প্রতিটি `Runner.Listener` গণনা করে এবং OmniHeuris + OmniMind আমাদের পাঁচটিতে দুটি যোগ করে।
+- **ইউনিট এবং Vitest চাকরি হোস্টেড থাকে।** `ci.yml` তার ইউনিট শার্ড এবং Vitest কাজটি `[self-hosted, omni-ci]` এ পাঠায় যখন রিপোজিটরি ভেরিয়েবল `vars.USE_VPS_TEST_RUNNER` `true` হয়, এবং তারপর শুধুমাত্র একই-রিপোজিটরি `pull_request` রানের জন্য; forks, `merge_group` এবং pushes `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`) এ থাকে। পরিবর্তনশীল হল `false`। 2026-10-28 তারিখে তিনটি 4-কোর `omni-ci` শ্রোতারা `npm ci` জন্য 250-270 সেকেন্ড নিয়েছিল এবং প্রতিটি ইউনিট শার্ড 30-মিনিটের কাজের সীমাতে আঘাত করেছিল, একটি হোস্টেড শার্ডের জন্য ~ 634 s এর বিপরীতে, বক্সটি 17-24 লোড ছিল। শ্রোতাদের মুছে ফেলা হয়েছিল। একটি ইউনিট শার্ডের জন্য শ্রোতাদের মাপ ছাড়া ভেরিয়েবলটিকে আবার চালু করবেন না।
+- **ইউনিট কভারেজ একটি চেকআউট পথে প্রতিটি শার্ড প্রয়োজন.** প্রতিটি ইউনিট শার্ড তার নিজস্ব V8 কভারেজকে একটি আংশিকভাবে একত্রিত করে এবং `Coverage` জব 16টি আংশিককে ভাঁজ করে (`docs/architecture/QUALITY_GATES.md`, "ইউনিট কভারেজ: প্রতি শার্ড একত্রিত করা")। একটি আংশিক কোন রূপান্তর প্রমাণ বহন করে না, তাই `prepare-v8-coverage.mjs combine` বিভিন্ন চেকআউট রুট (`partial-checkout-roots-differ`) এর অধীনে একত্রিত আংশিকগুলিকে অস্বীকার করে। ভেরিয়েবল চালু থাকলে, একই-রিপোজিটরি পুল অনুরোধের শার্ডগুলি তাদের নিজস্ব `_work` পাথের অধীনে স্ব-হোস্ট করা স্লটে চলে এবং এই ধরনের প্রতিটি পুল অনুরোধের `Coverage` চেক সেই প্রত্যাখ্যানের সাথে ব্যর্থ হয়। ভেরিয়েবল চালু করার আগে, হয় `ci.yml` পরিবর্তন করুন যাতে ইউনিট শার্ডগুলি হোস্টেড থাকে (ভেরিয়েবলটি Vitest কাজকেও সরিয়ে দেয়), অথবা আংশিকগুলিকে রূপান্তর প্রমাণ বহন করে যা `combine` একটি লেআউটকে অন্য লেআউটে প্রজেক্ট করতে হবে।
+- **যেকোন রানার ব্যস্ত থাকাকালীন হাত দিয়ে `/tmp` বা `_work` পরিষ্কার করবেন না।** দুটির মধ্যে একটি ফাঁক দিয়ে একটি চেক-এরপর-মুছে ফেলা হল কিভাবে একটি লাইভ বিল্ড কাজ 2026-08-27 তারিখে তার `_work` হারিয়েছে। দারোয়ান এক ধাপে চেক এবং অপসারণ করে; যাক
+- একজন রানার মিড-জব বন্ধ করলে কাজটি বাতিল হয়ে যায় (লাইভ পর্যবেক্ষণ করা হয়): `systemctl stop` শুধুমাত্র তখনই যখন এর শ্রোতার কোন `Runner.Worker` চাইল্ড — না থাকে এবং এটি একটি কমান্ডে করে।
+- ওয়ার্কফ্লো অবশ্যই `/tmp` তে প্রত্নবস্তু পার্ক করবে না (এটি RAM)। `$RUNNER_TEMP` এ ডাউনলোড করুন (ডিস্কে, প্রতি রানার) — 1.3 GB `next-build` আর্টিফ্যাক্টটি টিএমপিএফ-এ ল্যান্ড করতে 27-32 মিনিট এবং ডিস্ক থেকে আপলোড করতে 2 মিনিট সময় নেয়।
+- `.15` VPS হল হোমোলজেশন-শুধু — কখনও CI রানার্স চালায় না।
 
 ## হোস্টেড লেন (GitHub-হোস্টেড রানার)
 

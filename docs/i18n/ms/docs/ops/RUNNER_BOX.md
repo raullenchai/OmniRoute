@@ -79,72 +79,18 @@ satu-satu masa, hanya apabila tidak aktif**, dengan semakan tidak aktif dan mula
 
 ## Peraturan operasi
 
-- **Satu binaan Turbopack pada satu-satu masa — dikuatkuasakan melalui label.** Setiap tugas yang menjalankan
-  `next build` Turbopack penuh menyasarkan `[self-hosted, omni-build]`, dan hanya **`omniroute-113-5`**
-  mempunyai label tersebut: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`,
-  `preview-artifact`, binaan a11y setiap malam (#16853) dan **amd64** `docker-publish.yml` (webpack
-  dalam BuildKit — Turbopack mengalami panik di situ, larian 33253576569). Bahagian Docker arm64
-  kekal pada `ubuntu-24.04-arm`. `docker-publish` amd64 berkongsi kumpulan konkurensi
-  `heavy-build-main` dengan `ci.yml` `Build` (`cancel-in-progress: false`). Docker Engine mesti
-  berada pada `omniroute-113-5`. Slot Turbopack kedua tidak muat dalam 78 GB (2 × 33–37 GB
-  ditambah selebihnya pada mesin); slot kedua hanya selamat untuk binaan webpack.
-- **Binaan permintaan tarik dijalankan pada hos (2026-10-18).** `ci.yml` `Build` mencapai
-  `omni-build` hanya untuk `push` dan `workflow_dispatch`; setiap Binaan `pull_request`
-  (daripada asal sendiri atau fork) dan `merge_group` dijalankan pada `ubuntu-latest` dengan
-  webpack. Apabila setiap PR daripada asal sendiri dihalakan ke slot tersebut, satu Binaan
-  Turbopack menahannya selama 29–58 minit, 18 Binaan beratur sehingga 18 jam, dan Binaan `push`
-  milik cabang keluaran itu sendiri mendapat slot sekali dalam 40 tugas. Pada hos, Binaan PR
-  yang sama mengambil masa 8–12 minit bersama-sama tugas PR yang lain. Turbopack, pembundel yang
-  diterbitkan oleh `npm-publish`, terus diuji pada cabang keluaran melalui binaan a11y setiap
-  malam bagi cabang lalai (04:41 UTC), melalui setiap Binaan push atau dispatch yang mencapai
-  slot tersebut, dan melalui `npm-publish` itu sendiri. `tests/unit/build/heavy-build-queue.test.ts`
-  menetapkan gerbang empat klausa tersebut.
-- **Jangan sekali-kali tetapkan saiz slot Turbopack lebih rendah daripada keperluan yang diukur.**
-  Pada 2026-10-18 pada 18:06, slot tersebut diturunkan daripada 56G/60G kepada 40G/44G untuk
-  memberi ruang kepada `omni-release`. Fasa kompilasi kekal pada `MemoryHigh` sepanjang
-  lariannya (PSI memori `full` 30–43 %), dan `Runner.Listener`, yang berkongsi cgroup tersebut,
-  tidak dapat memperbaharui tugasnya. Tetapan 56G/60G milik pemilik dari 2026-10-17 dipulihkan
-  pada hari yang sama. Di bawah nilai itu, binaan tidak gagal; ia meronta-ronta, lalu tugas
-  tersebut hilang.
-- **Release-Green mempunyai slotnya sendiri (2026-10-18).** Sehingga ketika itu, kedua-dua
-  pengesahan Release-Green dijalankan pada `omni-build`: pada setiap push (~10/jam, 97 daripada
-  100 larian push dibatalkan semasa masih berjalan dalam satu hari) dan tiga imbasan penuh
-  ~2 jam sehari (imbasan 05:29 menunggu 6 jam untuk mendapatkan slot) — slot binaan tunggal
-  terlebih langganan beberapa kali ganda dan Binaan PR daripada asal sendiri menunggu selama
-  berjam-jam. `release-green` dan `main-green` kini menyasarkan `omni-release`
-  (`omniroute-113-6` sahaja) dengan `OMNIROUTE_USE_TURBOPACK=0`, dan larian yang telah bermula
-  tidak lagi dibatalkan oleh push yang lebih baharu (slot menunggu masih meredakan lonjakan).
-  `tests/unit/build/runner-capacity-routing.test.ts` menetapkan penghalaan, pertukaran kepada
-  webpack dan memastikan tiada apa-apa pada `omni-release` dibina dengan Turbopack.
-- **Kumpulan ringan: `omni-light`.** `omniroute-113` dan `omniroute-113-2` menjalankan tugas
-  setiap malam yang memerlukan `next build` bahagian belakang sahaja (~5–6 GB; webpack) dan
-  `quality.yml` `lint-guard`. `omniroute-113` mempunyai `MemoryHigh=4G` sehingga 2026-10-18 —
-  binaan promptfoo menghabiskan 54 minit menuntut semula memori di situ; 8 GB menghapuskan
-  pendikitan tersebut.
-- **Kurang pendengar dengan sengaja.** Empat unit OmniRoute telah dilumpuhkan pada 2026-08-29 —
-  setiap pendengar tambahan ialah penyewa lain bagi belanjawan memori di atas. Had maksimum
-  petugas pembersihan ialah 8 (`MAX_ACTIVE_RUNNERS=8` dalam cron): ia mengira setiap
-  `Runner.Listener` pada mesin tersebut, dan OmniHeuris + OmniMind menambah dua lagi kepada
-  lima milik kami.
-- **Tugas unit dan Vitest kekal dihoskan.** `ci.yml` menghantar serpihan unit dan tugas Vitestnya ke
-  `[self-hosted, omni-ci]` hanya apabila pemboleh ubah repositori `vars.USE_VPS_TEST_RUNNER` bernilai
-  `true`, dan itu pun hanya untuk larian `pull_request` daripada repositori yang sama; fork, `merge_group` dan tolakan
-  kekal pada `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Pemboleh ubah itu bernilai
-  `false`. Pada 2026-10-28, tiga pendengar `omni-ci` 4 teras mengambil masa 250–270 s untuk `npm ci` dan setiap
-  serpihan unit mencecah had tugas 30 minit, berbanding ~634 s bagi serpihan dihoskan, dengan beban mesin
-  17–24. Pendengar tersebut telah dipadamkan. Jangan hidupkan semula pemboleh ubah itu tanpa pendengar yang
-  bersaiz untuk satu serpihan unit.
-- **Jangan sekali-kali bersihkan `/tmp` atau `_work` secara manual ketika mana-mana pelaksana
-  sedang sibuk.** Proses semak-kemudian-padam dengan sela antara kedua-duanya ialah punca
-  satu tugas Build yang sedang berjalan kehilangan `_work` pada 2026-08-27. Petugas pembersihan
-  melakukan semakan dan penghapusan dalam satu langkah; biarkannya berbuat demikian.
-- Menghentikan pelaksana ketika tugas sedang berjalan akan membatalkan tugas tersebut
-  (diperhatikan secara langsung): gunakan `systemctl stop` hanya apabila pendengarnya tidak
-  mempunyai proses anak `Runner.Worker` — dan lakukannya dalam satu perintah.
-- Aliran kerja tidak boleh menyimpan artifak dalam `/tmp` (ia menggunakan RAM). Muat turun ke
-  `$RUNNER_TEMP` (pada cakera, bagi setiap pelaksana) — artifak `next-build` bersaiz 1.3 GB
-  mengambil masa 27–32 minit untuk disimpan pada tmpfs dan 2 minit untuk dimuat naik dari cakera.
-- VPS `.15` hanya untuk homologasi — jangan sekali-kali menjalankan pelaksana CI.
+- **Satu Turbopack binaan pada satu masa — dikuatkuasakan oleh label.** Setiap kerja yang menjalankan Turbopack `next build` penuh menyasarkan `[self-hosted, omni-build]`, dan sahaja**`omniroute-113-5`** membawa label itu: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, binaan a11y setiap malam (#16853) dan `docker-publish.yml`** amd64** (webpack dalam BuildKit — Turbopack panik di sana, lari 33253576569). Kaki Docker lengan64 kekal pada `ubuntu-24.04-arm`. `docker-publish` amd64 berkongsi kumpulan `heavy-build-main` concurrency dengan `ci.yml` `Build` (`cancel-in-progress: false`). Docker Enjin mesti on `omniroute-113-5`. Slot Turbopack kedua tidak muat 78 GB (2 × 33–37 GB tambah kotak yang lain); slot kedua hanya selamat untuk binaan webpack.
+- **Pull-request Builds dijalankan dihoskan (2026-10-18).** `ci.yml` `Build` mencapai `omni-build` hanya untuk `push` dan `workflow_dispatch`; setiap `pull_request` (own-origin or fork) dan `merge_group` Build berjalan pada `ubuntu-latest` dengan webpack. Dengan setiap PR asal sendiri dihalakan ke slot, Turbopack Build menahannya selama 29–58 min, 18 Build beratur sehingga 18 jam, dan Build push line sendiri mendapat slot sekali dalam 40 kerja. Dihoskan, PR Build yang sama mengambil masa 8–12 min bersebelahan dengan kerja PR yang lain. Turbopack, pengikat `npm-publish` dihantar, kekal digunakan pada garisan keluaran oleh binaan a11y setiap malam bagi cawangan lalai (04:41 UTC), oleh setiap tolakan atau penghantaran Binaan yang mencapai slot dan oleh `npm-publish` itu sendiri. `tests/unit/build/heavy-build-queue.test.ts` menyematkan get empat klausa.
+- **Jangan sekali-kali saiz slot Turbopack di bawah keperluan yang diukur.** Pada 18-10-2026 pukul 18:06 slot telah diturunkan daripada 56G/60G kepada 40G/44G untuk memberi ruang kepada `omni-release`. Fasa penyusunan berada di `MemoryHigh` untuk keseluruhan lariannya (memori PSI `full` 30–43 %), dan `Runner.Listener`, yang berkongsi cgroup, tidak dapat memperbaharui tugasnya. 56G/60G pemilik 2026-10-17 telah dipulihkan pada hari yang sama. Di bawah nilai itu binaan tidak gagal; ia meronta-ronta, dan pekerjaan itu hilang.
+- **Release-Green has its own slot (2026-10-18).** Until then both Release-Green validations ran on `omni-build`: on every push (~10/hour, 97 of 100 push runs cancelled mid-work in one day) and three ~2 h full sweeps a day (the 05:29 sweep waited 6 h for the slot) — the single build slot was oversubscribed several times over and own-origin PR Builds waited for hours. `release-green` and `main-green` now target `omni-release` (`omniroute-113-6` only) with `OMNIROUTE_USE_TURBOPACK=0`, and a started run is no longer cancelled by a newer push (the pending slot still collapses the storm). `tests/unit/build/runner-capacity-routing.test.ts` pins the routing, the webpack switch and that nothing on `omni-release` builds with Turbopack.
+- **Kolam cahaya: `omni-light`.** `omniroute-113` dan `omniroute-113-2` menjalankan nightlies yang memerlukan `next build` hujung belakang sahaja (~ 5–6 GB; webpack) dan `quality.yml` `lint-guard`. `omniroute-113` mempunyai `MemoryHigh=4G` sehingga 2026-10-18 — binaan promptfoo menuntut semula melalui 54 minit di sana; 8 GB mengeluarkan pendikit.
+- **Kurang pendengar dengan sengaja.** Empat unit OmniRoute telah dilumpuhkan pada 2026-08-29 — setiap pendengar tambahan ialah penyewa lain untuk belanjawan memori di atas. Siling janitor ialah 8 (`MAX_ACTIVE_RUNNERS=8` dalam cron): ia mengira setiap `Runner.Listener` pada kotak dan OmniHeuris + OmniMind menambah dua kepada lima kita.
+- **Pekerjaan unit dan Vitest kekal dihoskan.** `ci.yml` menghantar serpihan unitnya dan tugas Vitest kepada `[self-hosted, omni-ci]` hanya apabila pembolehubah repositori `vars.USE_VPS_TEST_RUNNER` ialah `true`, dan kemudian hanya untuk `pull_request` repositori yang sama dijalankan; garpu, `merge_group` dan tolak kekal pada `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Pembolehubah ialah `false`. Pada 28-10-2026, tiga pendengar `omni-ci` 4 teras mengambil masa 250–270 s untuk `npm ci` dan setiap serpihan unit mencapai had kerja 30 minit, berbanding ~ 634 s untuk serpihan yang dihoskan, dengan kotak pada muatan 17–24. Pendengar telah dipadamkan. Jangan hidupkan semula pembolehubah tanpa pendengar bersaiz untuk serpihan unit.
+- **Liputan unit memerlukan setiap serpihan pada satu laluan pembayaran.** Setiap serpihan unit menggabungkan liputan V8 sendiri menjadi separa dan tugas `Coverage` melipat 16 separa (`docs/architecture/QUALITY_GATES.md`, "Liputan unit: digabungkan setiap serpihan"). Separa tidak membawa bukti transformasi, jadi `prepare-v8-coverage.mjs combine` menolak separa yang digabungkan di bawah punca pembayaran yang berbeza (`partial-checkout-roots-differ`). Dengan pembolehubah dihidupkan, serpihan permintaan tarik repositori yang sama dijalankan pada slot yang dihoskan sendiri di bawah laluan `_work` mereka sendiri, dan semakan `Coverage` bagi setiap permintaan tarikan sedemikian gagal dengan penolakan itu. Sebelum menghidupkan pembolehubah, sama ada tukar `ci.yml` supaya serpihan unit kekal dihoskan (pembolehubah juga menggerakkan kerja Vitest ), atau buat separa membawa bukti transformasi yang perlu `combine` menayangkan satu reka letak ke yang lain.
+- **Jangan sekali-kali membersihkan `/tmp` atau `_work` dengan tangan semasa mana-mana pelari sibuk.** Semakan kemudian padam dengan jurang antara kedua-duanya ialah cara kerja Binaan langsung kehilangan `_work` pada 27-08-2026. Janitor melakukan pemeriksaan dan penyingkiran dalam satu langkah; biarlah.
+- Menghentikan pelari di tengah-tengah kerja membatalkan kerja (diperhatikan secara langsung): `systemctl stop` hanya apabila pendengarnya tidak mempunyai anak `Runner.Worker` — dan lakukannya dalam satu arahan.
+- Aliran kerja tidak boleh meletakkan artifak dalam `/tmp` (ia adalah RAM). Muat turun ke `$RUNNER_TEMP` (pada cakera, setiap pelari) — artifak 1.3 GB `next-build` mengambil masa 27–32 minit untuk mendarat di tmpfs dan 2 minit untuk memuat naik dari cakera.
+- `.15` VPS ialah — homologasi sahaja tidak pernah menjalankan pelari CI.
 
 ## Lorong yang dihoskan (pelari yang dihoskan oleh GitHub)
 

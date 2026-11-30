@@ -236,33 +236,41 @@ Models: kr/claude-sonnet-4.5, kr/claude-haiku-4.5
 
 ---
 
-## 🎨 কম্বো
+## 🎨 কম্বোস
 
-প্রতিটি কার্ডের হ্যান্ডেল টেনে আপনি সরাসরি **ড্যাশবোর্ড → কম্বো**-তে কম্বো কার্ডগুলোর ক্রম পরিবর্তন করতে পারেন। ক্রমটি SQLite-এ সংরক্ষিত হয় এবং পুনরায় লোড করলে পুনরুদ্ধার করা হয়।
+আপনি সরাসরি কম্বো কার্ডগুলি পুনরায় অর্ডার করতে পারেন৷** ড্যাশবোর্ড → কম্বোস** প্রতিটি কার্ডে হ্যান্ডেল টেনে নিয়ে। অর্ডারটি SQLite এ সংরক্ষণ করা হয় এবং পুনরায় লোড করার সময় পুনরুদ্ধার করা হয়।
 
-### উদাহরণ ১: সাবস্ক্রিপশনের সর্বোচ্চ ব্যবহার → সাশ্রয়ী ব্যাকআপ
+### একটি প্রদানকারী, মডেল, বা অ্যাকাউন্ট খুঁজুন
 
-```
-ড্যাশবোর্ড → কম্বো → নতুন তৈরি করুন
+কম্বো তৈরি করুন বা সম্পাদনা করুন, ধাপে ধাপে প্রদানকারী, মডেল, অ্যাকাউন্ট এবং কম্বো-রেফারেন্স বাছাইকারীদের মধ্যে একটি স্থানীয় অনুসন্ধান ক্ষেত্র অন্তর্ভুক্ত রয়েছে। একটি প্রদর্শিত নাম, শনাক্তকারী, প্রদানকারী উপনাম, বা মডেল উত্স দ্বারা অনুসন্ধান করুন, তারপর একটি ফলাফল ক্লিক করুন বা তীর কীগুলি ব্যবহার করুন এবং এন্টার করুন৷ একাধিক সার্চ পদ সব মিলে যেতে হবে। অনুসন্ধান সাফ করা বা Escape চাপলে নির্বাচিত মান অপরিবর্তিত থাকে।
 
-নাম: premium-coding
-মডেল:
-  1. cc/claude-opus-4-7 (প্রাথমিক সাবস্ক্রিপশন)
-  2. glm/glm-4.7 (সাশ্রয়ী ব্যাকআপ, $0.6/1M)
-  3. minimax/MiniMax-M2.7 (সবচেয়ে সাশ্রয়ী ফলব্যাক, $0.3/1M)
+অনুসন্ধান করার সময় স্বয়ংক্রিয় অ্যাকাউন্ট পছন্দ দৃশ্যমান থাকে। এর ঐচ্ছিক অ্যাকাউন্ট সীমাবদ্ধতা তালিকায় একটি পৃথক ফিল্টার রয়েছে: দৃশ্যমান ফলাফলের বাইরে নির্বাচিত অ্যাকাউন্টগুলি নির্বাচিত থাকে এবং গণনায় সেগুলি অন্তর্ভুক্ত থাকে। ইমেল গোপনীয়তা চালু থাকাকালীন লুকানো ইমেল খণ্ডগুলি অনুসন্ধানযোগ্য নয়৷ ধাপ যোগ করুন এবং স্বাভাবিক হিসাবে কম্বো সংরক্ষণ করুন; একটি ক্যোয়ারী টাইপ করা কিছু সংরক্ষণ বা পরীক্ষা করে না।
 
-CLI-তে ব্যবহার করুন: premium-coding
-```
+সংযোগ-পরীক্ষা মডেল, কাস্টম CLI ডিফল্ট এবং উপনাম মডেল এবং সংরক্ষিত-প্রক্সি পছন্দগুলির জন্য একই স্থানীয় অনুসন্ধান উপলব্ধ। বিদ্যমান সেভ, অ্যাপ্লাই এবং টেস্ট অ্যাকশন আলাদা থাকবে।
 
-### উদাহরণ ২: শুধুমাত্র বিনামূল্যের (শূন্য খরচ)
+### উদাহরণ 1: সর্বোচ্চ সাবস্ক্রিপশন → সস্তা ব্যাকআপ
 
 ```
-নাম: free-combo
-মডেল:
-  1. if/kimi-k2.7-code (বিনামূল্যের অ্যাক্সেস হিসেবে তালিকাভুক্ত; প্রদানকারীর সীমা প্রযোজ্য হতে পারে)
-  2. kr/qwen3-coder-next (Kiro-এর বিনামূল্যের ফলব্যাক)
+Dashboard → Combos → Create New
 
-খরচ: বর্তমানে $0 হিসেবে তালিকাভুক্ত; শর্তাবলি ও প্রাপ্যতা পরিবর্তিত হতে পারে
+Name: premium-coding
+Models:
+  1. cc/claude-opus-4-7 (Subscription primary)
+  2. glm/glm-4.7 (Cheap backup, $0.6/1M)
+  3. minimax/MiniMax-M2.7 (Cheapest fallback, $0.3/1M)
+
+Use in CLI: premium-coding
+```
+
+### উদাহরণ 2: শুধুমাত্র বিনামূল্যে (শূন্য খরচ)
+
+```
+Name: free-combo
+Models:
+  1. if/kimi-k2.7-code (listed free access; provider limits may apply)
+  2. kr/qwen3-coder-next (Kiro free fallback)
+
+Cost: currently listed as $0; terms and availability may change
 ```
 
 ---
@@ -377,7 +385,7 @@ omniroute serve --tray
 
 সার্ভার টার্মিনাল ছাড়াই চলতে থাকে।
 
-ট্রে মোড macOS, Windows, এবং গ্রাফিকাল Linux সেশন সমর্থন করে। ট্রে মোড স্বয়ংক্রিয়ভাবে ড্যাশবোর্ড খুলবে না।
+ট্রে মোড macOS, Windows এবং গ্রাফিকাল Linux সেশন সমর্থন করে। ট্রে মোড স্বয়ংক্রিয়ভাবে ড্যাশবোর্ড খুলবে না।
 
 এই ক্রিয়াগুলির জন্য ট্রে মেনু ব্যবহার করুন:
 
@@ -410,7 +418,7 @@ omniroute autostart disable
 
 ### আনইনস্টল হচ্ছে
 
-যখন আপনার আর OmniRoute প্রয়োজন হয় না, তখন আমরা একটি পরিষ্কার অপসারণের জন্য দুটি দ্রুত স্ক্রিপ্ট প্রদান করি:
+যখন আপনার আর OmniRoute প্রয়োজন হয় না, তখন আমরা পরিষ্কার অপসারণের জন্য দুটি দ্রুত স্ক্রিপ্ট প্রদান করি:
 
 | আদেশ                     | অ্যাকশন                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------- |
@@ -422,7 +430,7 @@ omniroute autostart disable
 ### VPS স্থাপনা
 
 ```bash
-git clone https://github.com/diegosouzapw/OmniRoute.git
+git clone https://github.com/cheaper-inference/OmniRoute.git
 cd OmniRoute && npm install && npm run build
 
 export JWT_SECRET="your-secure-secret-change-this"
@@ -485,7 +493,7 @@ docker build -t omniroute:cli .
 docker run -d --name omniroute -p 20128:20128 --env-file ./.env -v omniroute-data:/app/data omniroute:cli
 ```
 
-CLI বাইনারিগুলির সাথে হোস্ট-ইন্টিগ্রেটেড মোডের জন্য, প্রধান ডক্সে Docker বিভাগটি দেখুন।
+CLI বাইনারি সহ হোস্ট-ইন্টিগ্রেটেড মোডের জন্য, প্রধান ডক্সে Docker বিভাগটি দেখুন।
 
 ### অকার্যকর Linux (xbps-src)
 
@@ -504,8 +512,8 @@ depends="openssl"
 short_desc="Universal AI gateway with smart routing for multiple LLM providers"
 maintainer="zenobit <zenobit@disroot.org>"
 license="MIT"
-homepage="https://github.com/diegosouzapw/OmniRoute"
-distfiles="https://github.com/diegosouzapw/OmniRoute/archive/refs/tags/v${version}.tar.gz"
+homepage="https://github.com/cheaper-inference/OmniRoute"
+distfiles="https://github.com/cheaper-inference/OmniRoute/archive/refs/tags/v${version}.tar.gz"
 checksum=009400afee90a9f32599d8fe734145cfd84098140b7287990183dde45ae2245b
 system_accounts="_omniroute"
 omniroute_homedir="/var/lib/omniroute"
@@ -597,7 +605,7 @@ post_install() {
 | `PORT`                                  | ফ্রেমওয়ার্ক ডিফল্ট       | পরিষেবা পোর্ট (উদাহরণস্বরূপ `20128` )                                                                                                                      |
 | `HOSTNAME`                              | ফ্রেমওয়ার্ক ডিফল্ট       | হোস্ট বাঁধুন (Docker ডিফল্ট `0.0.0.0`)                                                                                                                     |
 | `NODE_ENV`                              | রানটাইম ডিফল্ট            | স্থাপনের জন্য `production` সেট করুন                                                                                                                        |
-| `NEXT_PUBLIC_BASE_URL`                  | `http://localhost:20128`  | পাবলিক বেস URL ড্যাশবোর্ডে উপস্থিত হয়েছে এবং সার্ভারে উন্মুক্ত হয়েছে (লেগেসি `BASE_URL` প্রতিস্থাপন করে)                                                 |
+| `NEXT_PUBLIC_BASE_URL`                  | `http://localhost:20128`  | পাবলিক বেস URL ড্যাশবোর্ডে উপস্থিত হয়েছে এবং সার্ভারের কাছে উন্মুক্ত হয়েছে (লেগেসি `BASE_URL` প্রতিস্থাপন করে)                                           |
 | `NEXT_PUBLIC_CLOUD_URL`                 | `https://omniroute.dev`   | ক্লাউড সিঙ্ক এন্ডপয়েন্ট বেস URL (লেগেসি `CLOUD_URL` প্রতিস্থাপন করে)                                                                                      |
 | `API_KEY_SECRET`                        | _(স্বয়ংক্রিয়ভাবে তৈরি)_ | জেনারেটেড API কীগুলির জন্য HMAC সিক্রেট — প্রথম রানে স্বয়ংক্রিয়ভাবে তৈরি হয় এবং `server.env` এ স্থির থাকে                                               |
 | `REQUIRE_API_KEY`                       | `false`                   | `/v1/*` এ Bearer API কী প্রয়োগ করুন                                                                                                                       |
@@ -861,7 +869,7 @@ curl http://localhost:20128/api/models/catalog
 | **P2C (দুই পছন্দের ক্ষমতা)** | 2টি — অ্যাকাউন্ট এবং স্বাস্থ্যের জন্য রুট বেছে নেয়                                                               |
 | **এলোমেলো**                  | Fisher-Yates শাফেল ব্যবহার করে প্রতিটি অনুরোধের জন্য এলোমেলোভাবে একটি অ্যাকাউন্ট নির্বাচন করে                     |
 | **সবচেয়ে কম ব্যবহৃত**       | সবচেয়ে পুরনো `lastUsedAt` টাইমস্ট্যাম্প সহ অ্যাকাউন্টে যাওয়ার রুট, ট্রাফিক সমানভাবে বন্টন করে                   |
-| **খরচ অপ্টিমাইজড**           | সর্বনিম্ন অগ্রাধিকার মান সহ অ্যাকাউন্টে রুট, সর্বনিম্ন-খরচ প্রদানকারীদের জন্য অপ্টিমাইজ করা                       |
+| **খরচ অপ্টিমাইজ করা**        | সর্বনিম্ন অগ্রাধিকার মান সহ অ্যাকাউন্টে রুট, সর্বনিম্ন-খরচ প্রদানকারীদের জন্য অপ্টিমাইজ করা                       |
 
 **উন্নত কম্বো এবং স্বয়ংক্রিয় কৌশল** (কম্বো প্রতি কনফিগারযোগ্য বা `auto/*` উপসর্গের মাধ্যমে — দেখুন [AUTO-COMBO.md](../routing/AUTO-COMBO.md) ):
 
@@ -873,8 +881,8 @@ curl http://localhost:20128/api/models/catalog
 - `least-used` এবং `cost-optimized`
 - সমস্ত প্রার্থীদের মধ্যে`auto` — স্কোর-চালিত
 - `lkgp` (সর্বশেষ পরিচিত ভাল প্রদানকারী) — শেষ সফল প্রদানকারীকে পিন করে, তারপরে নিয়মে ফিরে আসে
-- `context-optimized` — সবচেয়ে বড় মুক্ত প্রসঙ্গ উইন্ডো সহ মডেলটি বেছে নেয়
-- ফলো-আপ টার্নের জন্য `context-relay` — দীর্ঘ-প্রসঙ্গ মডেল চেইন করে
+- `context-optimized` — প্রথমে সবচেয়ে বড় পরিচিত প্রসঙ্গ উইন্ডো দিয়ে মডেলটি চেষ্টা করে
+- যখন কথোপকথন অন্য অ্যাকাউন্টে চলে যায় তখন `context-relay` — অগ্রাধিকার আদেশ এবং একটি হ্যান্ডঅফ সারাংশ
 
 #### এক্সটার্নাল স্টিকি সেশন হেডার
 
@@ -965,7 +973,7 @@ omniroute combo create free-stack \
 
 #### 3. মাল্টিমোডাল/ভিশন এবং টেক্সট পাইপলাইন
 
-ইমেজ বোঝার এবং কোড জেনারেশন জড়িত ওয়ার্কফ্লোগুলির জন্য উচ্চ-গতির পাঠ্য প্রজন্মের সাথে বিশেষ দৃষ্টি মডেল জোড়া।
+ইমেজ বোঝার এবং কোড জেনারেশন জড়িত কর্মপ্রবাহের জন্য উচ্চ-গতির পাঠ্য প্রজন্মের সাথে বিশেষ দৃষ্টি মডেল যুক্ত করা।
 
 - **প্যাটার্ন** : একটি `Priority` কম্বো যা দৃষ্টি-সক্ষম মডেলগুলিকে প্রথমে তালিকাভুক্ত করে এবং একটি উচ্চ-থ্রুপুট text/code মডেল সর্বশেষে৷
 - **মডেল** :
@@ -1151,7 +1159,7 @@ curl -X POST http://localhost:20128/v1/audio/transcriptions \
 
 জিরো-লেটেন্সি কম্বো অপ্টিমাইজেশান অপ্ট-ইন। ছেড়ে দিন** জিরো-লেটেন্সি অপ্টিমাইজেশান** এই লেটেন্সি বৈশিষ্ট্যগুলিকে রেসিং ফলব্যাক লক্ষ্য, TTFT ইতিহাসের উপর ভিত্তি করে লক্ষ্যগুলি এড়িয়ে যাওয়া বা ফলব্যাক অনুরোধগুলি সংকুচিত করা থেকে প্রতিরোধ করতে অক্ষম করা হয়েছে; এটি সক্রিয় করা কনফিগার করা হেজিং, ভবিষ্যদ্বাণীমূলক TTFT স্কিপস এবং প্রোঅ্যাকটিভ ফলব্যাক কম্প্রেশনকে লোয়ার টেইল লেটেন্সির জন্য routing/request ফিডেলিটি ট্রেড করার অনুমতি দেয়।
 
-নিষ্ক্রিয় করুন** যুক্তি টোকেন বাফার** যখন আপস্ট্রিম প্রদানকারীদের কঠোর `max_tokens` / `maxOutputTokens` সীমার প্রয়োজন হয়। সক্রিয় থাকা অবস্থায়, কম্বো রাউটিং শুধুমাত্র একটি পরিচিত আউটপুট ক্যাপ সহ মডেলগুলির জন্য যুক্তি-মডেল হেডরুম যোগ করে এবং ক্লায়েন্ট টোকেন সীমা অপরিবর্তিত রাখে যখন নিরাপদ বাফার করা মান সেই ক্যাপ অতিক্রম করবে। যদি ক্লায়েন্টের সীমা ইতিমধ্যেই একটি পরিচিত ক্যাপের উপরে থাকে, তাহলে আপস্ট্রিম অনুরোধ পাঠানোর আগে OmniRoute এটিকে সেই ক্যাপে ক্ল্যাম্প করে।
+নিষ্ক্রিয় করুন** যুক্তি টোকেন বাফার** যখন আপস্ট্রিম প্রদানকারীদের কঠোর `max_tokens` / `maxOutputTokens` সীমার প্রয়োজন হয়। সক্রিয় থাকা অবস্থায়, কম্বো রাউটিং শুধুমাত্র একটি পরিচিত আউটপুট ক্যাপ সহ মডেলগুলির জন্য যুক্তি-মডেল হেডরুম যোগ করে এবং ক্লায়েন্ট টোকেন সীমা অপরিবর্তিত রাখে যখন নিরাপদ বাফার করা মান সেই ক্যাপ অতিক্রম করবে। যদি ক্লায়েন্টের সীমা ইতিমধ্যেই একটি পরিচিত ক্যাপের উপরে থাকে, তাহলে আপস্ট্রিম অনুরোধ পাঠানোর আগে OmniRoute সেটিকে সেই ক্যাপে ক্ল্যাম্প করে।
 
 ---
 
@@ -1323,32 +1331,34 @@ curl -X POST http://localhost:20128/api/keys -H "Authorization: Bearer $OMNIROUT
 
 ## 💻 অভ্যন্তরীণ CLI
 
-সেটআপ, ডায়াগনস্টিকস এবং রানটাইম নিয়ন্ত্রণের জন্য OmniRoute-এর সঙ্গে একটি অভ্যন্তরীণ CLI (`omniroute …`) রয়েছে। এটি ড্যাশবোর্ডের **"CLI Tools" পৃষ্ঠা থেকে আলাদা**, যেখানে তৃতীয়-পক্ষের CLI-গুলোকে (Claude Code, Cursor, Codex, Cline, …) কনফিগার করা হয়, যাতে সেগুলো OmniRoute-এর সঙ্গে যোগাযোগ করতে পারে।
+OmniRoute সেটআপ, ডায়াগনস্টিকস এবং রানটাইম নিয়ন্ত্রণের জন্য একটি অভ্যন্তরীণ CLI (`omniroute …`) প্রেরণ করে। এই** ড্যাশবোর্ডের "CLI টুলস" পৃষ্ঠা থেকে আলাদা** , যা তৃতীয় পক্ষের CLIs কনফিগার করে (Claude কোড, Cursor, Codex, Cline, …) যাতে তারা OmniRoute সাথে কথা বলতে পারে।
 
 ```bash
-omniroute setup                    # ইন্টার্যাক্টিভ উইজার্ড (পাসওয়ার্ড, প্রোভাইডার, কম্বো)
-omniroute setup --non-interactive  # CI-বান্ধব
-omniroute doctor                   # স্বাস্থ্য ডায়াগনস্টিকস (ডেটা ডিরেক্টরি, DB, প্রোভাইডার, পোর্ট)
-omniroute providers available      # সমর্থিত প্রোভাইডারগুলোর তালিকা দেখান
-omniroute providers list           # কনফিগার করা সংযোগগুলোর তালিকা দেখান
-omniroute providers test <id>      # কোনো প্রোভাইডার সংযোগের লাইভ পরীক্ষা করুন
-omniroute combos list              # কম্বোগুলোর তালিকা দেখান
-omniroute combos switch <name>     # ডিফল্ট কম্বো নির্ধারণ করুন
-omniroute models                   # উপলভ্য মডেলগুলোর তালিকা দেখান (--json, --search)
-omniroute keys add | list | remove # টার্মিনাল থেকে API কী পরিচালনা করুন
-omniroute backup                   # কনফিগারেশন + DB-এর স্ন্যাপশট নিন
-omniroute restore [<timestamp>]    # একটি স্ন্যাপশট থেকে পুনরুদ্ধার করুন
-omniroute health                   # বিস্তারিত স্বাস্থ্যতথ্য (ব্রেকার, ক্যাশ, মেমরি)
-omniroute quota                    # প্রোভাইডারের কোটা ব্যবহার
-omniroute mcp status               # MCP সার্ভারের অবস্থা
-omniroute a2a status               # A2A সার্ভারের অবস্থা
-omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok টানেল
-omniroute reset-password           # অ্যাডমিন পাসওয়ার্ড রিসেট করুন
-omniroute --mcp                    # stdio-এর মাধ্যমে MCP সার্ভার চালু করুন
-omniroute --port 3000              # কাস্টম পোর্টে সার্ভার চালু করুন
+omniroute setup                    # Interactive wizard (password, providers, combos)
+omniroute setup --non-interactive  # CI-friendly
+omniroute doctor                   # Local diagnostics (config, DB, ports, Node runtime, native deps)
+omniroute chat "<prompt>"          # One-shot chat prompt (also --file / --stdin)
+omniroute repl                     # Interactive terminal chat (/model, /combo, /skill, /memory)
+omniroute providers available      # List supported providers
+omniroute providers list           # List configured connections
+omniroute providers test <id>      # Live test a provider connection
+omniroute combos list              # List combos
+omniroute combos switch <name>     # Set default combo
+omniroute models                   # List available models (--json, --search)
+omniroute keys add | list | remove # Manage API keys from the terminal
+omniroute backup                   # Snapshot config + DB
+omniroute restore [<timestamp>]    # Restore from a snapshot
+omniroute health                   # Detailed health (breakers, cache, memory)
+omniroute quota                    # Provider quota usage
+omniroute mcp status               # MCP server status
+omniroute a2a status               # A2A server status
+omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok tunnels
+omniroute reset-password           # Reset the admin password
+omniroute --mcp                    # Start MCP server over stdio
+omniroute --port 3000              # Start the server on a custom port
 ```
 
-পরামর্শ: অস্বাস্থ্যকর প্রোভাইডার সংযোগ সম্পর্কে সতর্কতা পেতে আপনার মনিটরিং টুলের সঙ্গে `omniroute doctor --json` ব্যবহার করুন।
+টিপ: একটি ভাঙা স্থানীয় ইনস্টলে সতর্ক করতে আপনার মনিটরিং টুলের সাথে `omniroute doctor --json` যুক্ত করুন। `doctor` প্রদানকারী সংযোগ পরীক্ষা করে না; এর জন্য `omniroute providers test <id>` ব্যবহার করুন।
 
 ---
 

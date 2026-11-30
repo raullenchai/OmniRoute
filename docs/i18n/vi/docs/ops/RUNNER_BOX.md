@@ -54,61 +54,20 @@ Quy tắc 75 phút không phát hiện được một build mà GitHub đã từ
 
 `KillMode=process` mặc định của runner khiến `Runner.Worker → npm → next-build` vẫn chạy khi một unit bị dừng hoặc khởi động lại — một build mồ côi tiếp tục tiêu tốn RAM và CPU mà không gắn với job nào. Mỗi unit OmniRoute đều có một drop-in (`/etc/systemd/system/actions.runner.diegosouzapw-OmniRoute.<name>.service.d/10-killmode.conf`) với `KillMode=mixed`: trước tiên gửi SIGTERM đến listener, sau đó gửi SIGKILL đến toàn bộ cgroup tại `TimeoutStop`. Thiết lập này có hiệu lực trong lần khởi động lại tiếp theo của unit — chỉ khởi động lại **từng runner một, khi runner đang rảnh**, với thao tác kiểm tra trạng thái rảnh và khởi động lại nằm trong cùng một lệnh.
 
-## Quy tắc vận hành
+## Quy tắc hoạt động
 
-- **Mỗi lần chỉ một bản dựng Turbopack — được thực thi bằng nhãn.** Mọi job chạy lệnh Turbopack
-  `next build` đầy đủ đều nhắm đến `[self-hosted, omni-build]`, và chỉ **`omniroute-113-5`** mang
-  nhãn đó: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`,
-  bản dựng a11y hằng đêm (#16853) và **amd64** của `docker-publish.yml` (webpack bên trong BuildKit —
-  Turbopack đã bị panic tại đó, lượt chạy 33253576569). Nhánh Docker arm64 vẫn chạy trên `ubuntu-24.04-arm`.
-  amd64 của `docker-publish` dùng chung nhóm đồng thời `heavy-build-main` với `Build` của `ci.yml`
-  (`cancel-in-progress: false`). Docker Engine phải nằm trên `omniroute-113-5`. Slot Turbopack
-  thứ hai không vừa trong 78 GB (2 × 33–37 GB cộng với phần còn lại của máy); slot thứ hai chỉ an toàn
-  cho các bản dựng webpack.
-- **Các bản dựng pull request chạy trên hạ tầng hosted (2026-10-18).** `Build` của `ci.yml` chỉ đến
-  `omni-build` đối với `push` và `workflow_dispatch`; mọi `Build` của `pull_request` (từ chính nguồn
-  hoặc fork) và `merge_group` đều chạy trên `ubuntu-latest` bằng webpack. Khi mọi PR từ chính nguồn
-  đều được định tuyến đến slot này, một bản dựng Turbopack chiếm slot trong 29–58 phút, 18 bản dựng
-  phải xếp hàng tới 18 giờ, và bản dựng push của chính nhánh phát hành chỉ giành được slot một lần
-  trong 40 job. Trên hạ tầng hosted, cùng bản dựng PR đó mất 8–12 phút khi chạy cùng các job khác
-  của PR. Turbopack, bundler được `npm-publish` phát hành, vẫn được kiểm thử trên nhánh phát hành
-  thông qua bản dựng a11y hằng đêm của nhánh mặc định (04:41 UTC), qua mọi bản dựng push hoặc dispatch
-  đến được slot, và qua chính `npm-publish`. `tests/unit/build/heavy-build-queue.test.ts`
-  cố định cổng kiểm tra gồm bốn điều kiện.
-- **Không bao giờ đặt kích thước slot Turbopack thấp hơn nhu cầu đã đo được.** Vào 18:06 ngày
-  2026-10-18, slot đã bị hạ từ 56G/60G xuống 40G/44G để nhường chỗ cho `omni-release`. Giai đoạn
-  biên dịch nằm ở mức `MemoryHigh` trong toàn bộ lượt chạy (memory PSI `full` 30–43 %), và
-  `Runner.Listener`, vốn dùng chung cgroup, không thể gia hạn job của mình. Mức 56G/60G do chủ sở hữu
-  đặt vào 2026-10-17 đã được khôi phục ngay trong ngày. Dưới mức đó, bản dựng không thất bại; nó bị
-  thrashing và job bị mất.
-- **Release-Green có slot riêng (2026-10-18).** Trước đó, cả hai quy trình xác thực Release-Green
-  đều chạy trên `omni-build`: ở mỗi lần push (~10/giờ, 97 trong số 100 lượt chạy push bị hủy giữa
-  chừng chỉ trong một ngày) và ba lượt quét đầy đủ kéo dài ~2 giờ mỗi ngày (lượt quét lúc 05:29 phải
-  chờ slot 6 giờ) — slot dựng duy nhất đã bị đăng ký vượt công suất gấp nhiều lần và các bản dựng PR
-  từ chính nguồn phải chờ hàng giờ. `release-green` và `main-green` giờ đây nhắm đến `omni-release`
-  (chỉ `omniroute-113-6`) với `OMNIROUTE_USE_TURBOPACK=0`, và một lượt chạy đã bắt đầu sẽ không còn
-  bị hủy bởi một lần push mới hơn (slot đang chờ vẫn gộp cơn bão yêu cầu).
-  `tests/unit/build/runner-capacity-routing.test.ts` cố định việc định tuyến, chuyển sang webpack
-  và bảo đảm không có gì trên `omni-release` được dựng bằng Turbopack.
-- **Nhóm nhẹ: `omni-light`.** `omniroute-113` và `omniroute-113-2` chạy các tác vụ hằng đêm cần
-  một lệnh `next build` chỉ dành cho backend (~5–6 GB; webpack) và `lint-guard` của `quality.yml`.
-  `omniroute-113` có `MemoryHigh=4G` cho đến 2026-10-18 — bản dựng promptfoo phải liên tục thu hồi
-  bộ nhớ suốt 54 phút tại đó; 8 GB loại bỏ tình trạng điều tiết.
-- **Chủ đích sử dụng ít listener hơn.** Bốn unit OmniRoute đã bị vô hiệu hóa vào 2026-08-29 — mỗi
-  listener bổ sung là một tenant khác dùng chung ngân sách bộ nhớ nêu trên. Giới hạn tối đa của
-  janitor là 8 (`MAX_ACTIVE_RUNNERS=8` trong cron): nó đếm mọi `Runner.Listener` trên máy, còn
-  OmniHeuris + OmniMind bổ sung hai listener vào năm listener của chúng ta.
-- **Các job unit và Vitest vẫn chạy trên runner hosted.** `ci.yml` chỉ gửi các shard unit và job Vitest đến `[self-hosted, omni-ci]` khi biến repository `vars.USE_VPS_TEST_RUNNER` là `true`, và kể cả khi đó cũng chỉ cho các lượt chạy `pull_request` từ cùng repository; fork, `merge_group` và push vẫn ở trên `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Biến này đang là `false`. Ngày 2026-10-28, ba listener `omni-ci` 4 nhân mất 250–270 s cho `npm ci` và mọi shard unit đều chạm giới hạn job 30 phút, so với ~634 s cho một shard hosted, trong khi máy ở mức tải 17–24. Các listener đó đã bị xóa. Không bật lại biến này khi chưa có listener được định cỡ phù hợp cho một shard unit.
-- **Không bao giờ dọn `/tmp` hoặc `_work` thủ công khi bất kỳ runner nào đang bận.** Việc
-  kiểm tra rồi xóa với một khoảng trễ giữa hai thao tác là nguyên nhân khiến một job `Build` đang
-  chạy bị mất `_work` vào 2026-08-27. Janitor thực hiện việc kiểm tra và xóa trong một bước;
-  hãy để nó làm.
-- Dừng runner giữa lúc đang chạy job sẽ hủy job đó (đã quan sát trực tiếp): chỉ dùng `systemctl stop`
-  khi listener của runner không có tiến trình con `Runner.Worker` — và hãy thực hiện trong một lệnh.
-- Workflow không được lưu artefact trong `/tmp` (đó là RAM). Hãy tải xuống
-  `$RUNNER_TEMP` (nằm trên đĩa, riêng cho từng runner) — artefact `next-build` 1.3 GB mất 27–32
-  phút để được ghi xuống tmpfs và 2 phút để tải lên từ đĩa.
-- VPS `.15` chỉ dành cho homologation — tuyệt đối không chạy runner CI.
+- **Một bản dựng Turbopack tại một thời điểm — được thực thi theo nhãn.** Mọi công việc chạy Turbopack `next build` đầy đủ đều nhắm mục tiêu `[self-hosted, omni-build]` và chỉ**`omniroute-113-5`** mang nhãn đó: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, bản dựng a11y hàng đêm (#16853) và `docker-publish.yml`** amd64** (webpack bên trong BuildKit — Turbopack hoảng đó, chạy 33253576569). Chân arm64 Docker vẫn ở trên `ubuntu-24.04-arm`. `docker-publish` amd64 chia sẻ nhóm đồng thời `heavy-build-main` với `ci.yml` `Build` (`cancel-in-progress: false`). Công cụ Docker phải ở trên `omniroute-113-5`. Khe Turbopack thứ hai không vừa với 78 GB (2 × 33–37 GB cộng với phần còn lại của hộp); vị trí thứ hai chỉ an toàn cho các bản dựng webpack.
+- **Các bản dựng yêu cầu kéo được lưu trữ trên máy chủ (18-10-2026).** `ci.yml` `Build` chỉ đạt `omni-build` đối với `push` và `workflow_dispatch`; mọi `pull_request` (nguồn gốc hoặc nhánh riêng) và `merge_group` Build đều chạy trên `ubuntu-latest` với webpack. Với mỗi PR có nguồn gốc riêng được định tuyến đến vị trí, một bản dựng Turbopack đã giữ nó trong 29–58 phút, 18 Bản dựng được xếp hàng đợi tối đa 18 giờ và bản dựng đẩy riêng của dòng phát hành đã giành được vị trí một lần trong 40 công việc. Được lưu trữ, cùng một bản dựng PR Build mất 8–12 phút bên cạnh các công việc khác của PR. Turbopack, trình đóng gói `npm-publish` vận chuyển, vẫn được thực hiện trên đường phát hành bởi bản dựng a11y hàng đêm của nhánh mặc định (04:41 UTC), bằng mỗi lần đẩy hoặc gửi Bản dựng đến được vị trí và bởi chính `npm-publish`. `tests/unit/build/heavy-build-queue.test.ts` ghim cổng bốn mệnh đề.
+- **Không bao giờ kích thước khe Turbopack thấp hơn nhu cầu đo được của nó.** Vào ngày 18 tháng 10 năm 2026 lúc 18:06, vị trí đã được hạ từ 56G/60G xuống 40G/44G để nhường chỗ cho `omni-release`. Giai đoạn biên dịch nằm ở `MemoryHigh` trong toàn bộ quá trình chạy của nó (bộ nhớ PSI `full` 30–43%) và `Runner.Listener`, chia sẻ nhóm cgroup, không thể gia hạn công việc của nó. 56G/60G của chủ sở hữu ngày 17-10-2026 đã được khôi phục cùng ngày. Dưới giá trị đó, quá trình xây dựng không bị lỗi; nó đập mạnh và công việc bị mất.
+- **Release-Green có vị trí riêng (2026-10-18).** Cho đến lúc đó, cả hai quá trình xác thực Release-Green đều chạy trên `omni-build`: trong mỗi lần đẩy (~10/hour, 97 trong số 100 lần đẩy bị hủy giữa chừng trong một ngày) và ba lần quét toàn bộ ~ 2 giờ mỗi ngày (quét 05:29 đợi 6 giờ cho vị trí) — vị trí bản dựng duy nhất đã được đăng ký vượt mức nhiều lần và các bản dựng PR có nguồn gốc riêng đã chờ hàng giờ. `release-green` và `main-green` hiện nhắm mục tiêu `omni-release` ( chỉ `omniroute-113-6` ) với `OMNIROUTE_USE_TURBOPACK=0` và quá trình chạy đã bắt đầu không còn bị hủy bởi một lần đẩy mới hơn (vị trí đang chờ xử lý vẫn thu gọn cơn bão). `tests/unit/build/runner-capacity-routing.test.ts` ghim định tuyến, chuyển đổi gói web và không có gì trên `omni-release` được xây dựng bằng Turbopack.
+- **Bể ánh sáng: `omni-light`.** `omniroute-113` và `omniroute-113-2` chạy các nightlies cần `next build` chỉ phụ trợ (~ 5–6 GB; webpack) và `quality.yml` `lint-guard`. `omniroute-113` đã có `MemoryHigh=4G` cho đến 2026-10-18 — bản dựng nhắc nhở đã lấy lại được đường đi trong 54 phút ở đó; 8 GB loại bỏ điều tiết.
+- **Có mục đích là ít người nghe hơn.** Bốn đơn vị OmniRoute đã bị vô hiệu hóa vào ngày 29-08-2026 —, mỗi trình nghe bổ sung là một đối tượng thuê khác cho ngân sách bộ nhớ ở trên. Trần của người gác cổng là 8 (`MAX_ACTIVE_RUNNERS=8` trong cron): nó đếm mọi `Runner.Listener` trên hộp và OmniHeuris + OmniMind cộng hai vào năm của chúng tôi.
+- **Công việc đơn vị và Vitest vẫn được lưu trữ.** `ci.yml` gửi các phân đoạn đơn vị của nó và công việc Vitest tới `[self-hosted, omni-ci]` chỉ khi biến kho lưu trữ `vars.USE_VPS_TEST_RUNNER` là `true` và sau đó chỉ cho các lần chạy `pull_request` trong cùng một kho lưu trữ; nĩa, `merge_group` và đẩy ở lại `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Biến là `false`. Vào ngày 28-10-2026, ba trình nghe `omni-ci` 4 lõi mất 250–270 giây cho `npm ci` và mỗi phân đoạn đơn vị đều đạt giới hạn công việc 30 phút, so với ~ 634 giây đối với phân đoạn được lưu trữ, với hộp ở mức tải 17–24. Người nghe đã bị xóa. Không bật lại biến khi không có kích thước trình nghe cho phân đoạn đơn vị.
+- **Phạm vi bảo hiểm của đơn vị cần mọi phân đoạn trên một đường dẫn thanh toán.** Mỗi phân đoạn đơn vị hợp nhất phạm vi bảo hiểm V8 của chính nó thành một phần và công việc `Coverage` gấp 16 phần (`docs/architecture/QUALITY_GATES.md`, "Phạm vi bảo hiểm đơn vị: được hợp nhất trên mỗi phân đoạn"). Một phần không mang bằng chứng biến đổi, vì vậy `prepare-v8-coverage.mjs combine` từ chối các phần được hợp nhất dưới các gốc thanh toán khác nhau (`partial-checkout-roots-differ`). Khi bật biến, các phân đoạn của yêu cầu kéo trong cùng một kho lưu trữ sẽ chạy trên các vị trí tự lưu trữ theo đường dẫn `_work` của riêng chúng và việc kiểm tra `Coverage` của mọi yêu cầu kéo như vậy sẽ không thành công dẫn đến việc từ chối đó. Trước khi bật biến, hãy thay đổi `ci.yml` để các phân đoạn đơn vị vẫn được lưu trữ (biến cũng di chuyển công việc Vitest ) hoặc tạo các phần mang bằng chứng biến đổi `combine` cần để chiếu bố cục này lên bố cục khác.
+- **Không bao giờ làm sạch `/tmp` hoặc `_work` bằng tay khi người chạy đang bận.** Việc kiểm tra rồi xóa có khoảng cách giữa hai điều này là nguyên nhân khiến công việc Xây dựng trực tiếp mất `_work` vào ngày 27-08-2026. Người gác cổng thực hiện việc kiểm tra và loại bỏ trong một bước; để nó.
+- Việc dừng một người chạy giữa chừng sẽ hủy công việc (được quan sát trực tiếp): `systemctl stop` chỉ khi người nghe của nó không có `Runner.Worker` con — và thực hiện nó bằng một lệnh.
+- Quy trình công việc không được đặt các thành phần tạo tác trong `/tmp` (đó là RAM). Tải xuống `$RUNNER_TEMP` (trên đĩa, mỗi người chạy) — tạo tác 1,3 GB `next-build` mất 27–32 phút để đến tmpfs và 2 phút để tải lên từ đĩa.
+- `.15` VPS là — chỉ tương đồng và không bao giờ chạy CI.
 
 ## Làn đường được lưu trữ (Người chạy được lưu trữ trên GitHub)
 

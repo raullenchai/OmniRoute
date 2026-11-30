@@ -75,55 +75,18 @@ SIGKILL を送ります。この設定は、ユニットの次回再起動時に
 
 ## 運用ルール
 
-- **Turbopack ビルドは一度に 1 つのみ — ラベルで強制。** 完全な Turbopack
-  `next build` を実行するすべてのジョブは `[self-hosted, omni-build]` を対象とし、その
-  ラベルを持つのは **`omniroute-113-5`** のみです: `ci.yml` の `Build`、`npm-publish.yml` の `publish`、`nightly-v4-build`、`preview-artifact`、
-  nightly a11y ビルド（#16853）、および `docker-publish.yml` の **amd64**（BuildKit 内では webpack —
-  Turbopack はそこでパニックしました。実行 33253576569）。arm64 Docker の処理は引き続き `ubuntu-24.04-arm` で実行します。
-  `docker-publish` の amd64 は、`ci.yml` の `Build` と `heavy-build-main` concurrency group を共有します
-  （`cancel-in-progress: false`）。Docker Engine は `omniroute-113-5` 上に存在する必要があります。2 つ目の Turbopack
-  スロットは 78 GB には収まりません（33～37 GB × 2 に加えて、マシンの残りの処理があるため）。2 つ目のスロットが安全なのは
-  webpack ビルドの場合のみです。
-- **プルリクエストのビルドはホストランナーで実行（2026-10-18）。** `ci.yml` の `Build` が `omni-build` に到達するのは
-  `push` と `workflow_dispatch` の場合のみです。すべての `pull_request`（同一オリジンまたはフォーク）と `merge_group` の Build
-  は、webpack を使用して `ubuntu-latest` 上で実行されます。同一オリジンのすべての PR をこのスロットにルーティングしていたときは、Turbopack
-  Build がスロットを 29～58 分間占有し、18 件の Build が最大 18 時間キューで待機し、リリースライン自体の push Build が
-  40 ジョブ中でスロットを獲得できたのは 1 回だけでした。ホストランナーでは、同じ PR Build がその PR の他の
-  ジョブと並行して 8～12 分で完了します。`npm-publish` が配布するバンドラーである Turbopack は、デフォルトブランチの
-  nightly a11y ビルド（04:41 UTC）、スロットに到達するすべての push または dispatch Build、
-  および `npm-publish` 自体によって、リリースライン上で引き続き検証されます。`tests/unit/build/heavy-build-queue.test.ts`
-  がこの 4 条件のゲートを固定します。
-- **Turbopack スロットを、測定された必要量より小さくしてはなりません。** 2026-10-18 の 18:06 に、
-  `omni-release` のための余地を確保する目的で、スロットを 56G/60G から 40G/44G に引き下げました。コンパイルフェーズは
-  実行中ずっと `MemoryHigh` に張り付き（memory PSI `full` は 30～43 %）、同じ
-  cgroup を共有する `Runner.Listener` はジョブを更新できませんでした。2026-10-17 に所有者が設定した 56G/60G は
-  同日中に復元されました。この値を下回ってもビルドは失敗しません。スラッシングが発生し、ジョブが失われます。
-- **Release-Green には専用スロットがあります（2026-10-18）。** それまでは、両方の Release-Green 検証が
-  `omni-build` 上で実行されていました。すべての push（約 10 回/時、1 日で 100 回の push 実行のうち 97 回が処理途中でキャンセル）と、
-  1 日 3 回の約 2 時間のフルスイープ（05:29 のスイープはスロットを 6 時間待機）により、単一のビルド
-  スロットは許容量を何倍も超えて利用され、同一オリジンの PR Build は何時間も待機していました。
-  `release-green` と `main-green` は現在、`OMNIROUTE_USE_TURBOPACK=0` を設定して
-  `omni-release`（`omniroute-113-6` のみ）を対象としています。また、開始済みの実行が新しい push によってキャンセルされることはなくなりました
-  （保留中のスロットについては、引き続き大量発生した実行が集約されます）。`tests/unit/build/runner-capacity-routing.test.ts`
-  がルーティング、webpack への切り替え、および `omni-release` 上では何も Turbopack でビルドされないことを固定します。
-- **軽量プール: `omni-light`。** `omniroute-113` と `omniroute-113-2` は、
-  バックエンド専用の `next build`（約 5～6 GB、webpack）が必要な nightly と、`quality.yml` の `lint-guard` を実行します。`omniroute-113`
-  では 2026-10-18 まで `MemoryHigh=4G` でした。そのため、promptfoo ビルドは 54 分間、メモリを回収しながら
-  何とか処理を進めていました。8 GB にすることでスロットリングが解消されます。
-- **リスナー数を意図的に削減。** 2026-08-29 に 4 つの OmniRoute ユニットを無効化しました。追加の
-  リスナーはそれぞれ、上記のメモリ予算を消費する新たなテナントになります。janitor の上限は 8 です（cron の `MAX_ACTIVE_RUNNERS=8`）。これは
-  マシン上のすべての `Runner.Listener` をカウントし、OmniHeuris と OmniMind が、こちらの 5 つに加えて 2 つを使用します。
-- **Unit と Vitest のジョブはホステッドのままです。** `ci.yml` が unit シャードと Vitest ジョブを `[self-hosted, omni-ci]` に送るのは、リポジトリ変数 `vars.USE_VPS_TEST_RUNNER` が `true` の場合だけで、しかも同一リポジトリからの `pull_request` 実行に限られます。フォーク、`merge_group`、push は `ubuntu-latest` のままです（`tests/unit/vps-runner-variable-scope.test.ts`）。この変数は `false` です。2026-10-28 には、4 コアの `omni-ci` リスナー 3 台で `npm ci` に 250–270 秒かかり、すべての unit シャードが 30 分のジョブ上限に達しました。ホステッドのシャードは約 634 秒で、マシンの負荷は 17–24 でした。これらのリスナーは削除されました。unit シャードに見合ったサイズのリスナーを用意せずに、この変数を再び有効にしないでください。
-- **いずれかのランナーが稼働中の場合、`/tmp` または `_work` を手動でクリーンアップしてはなりません。**
-  チェックと削除の間に間隔がある処理によって、2026-08-27 に稼働中の Build ジョブの
-  `_work` が失われました。janitor はチェックと削除を 1 ステップで実行します。
-  そのまま janitor に任せてください。
-- ジョブの途中でランナーを停止すると、そのジョブはキャンセルされます（実環境で確認済み）。`systemctl stop` は、
-  リスナーに `Runner.Worker` 子プロセスがない場合に限り、かつ 1 つのコマンドで実行してください。
-- ワークフローはアーティファクトを `/tmp` に置いたままにしてはなりません（ここは RAM です）。
-  `$RUNNER_TEMP`（ランナーごとのディスク上の領域）にダウンロードしてください。1.3 GB の `next-build` アーティファクトを
-  tmpfs に保存するには 27～32 分かかりましたが、ディスクからのアップロードは 2 分でした。
-- `.15` VPS は homologation 専用です。CI ランナーを実行してはなりません。
+- **一度に 1 つのTurbopackビルド、 —ラベルによって強制されます。**完全なTurbopack `next build`を実行するすべてのジョブは`[self-hosted, omni-build]`ターゲットにし、**`omniroute-113-5`** `ci.yml` `Build`、 `npm-publish.yml` `publish`、 `nightly-v4-build`、 `preview-artifact`、夜間の a11y ビルド (#16853) および`docker-publish.yml`というラベルが付けられます。** amd64** ( BuildKit — Turbopack内の webpack がそこでパニックになり、33253576569 を実行します)。 arm64 Dockerレッグは`ubuntu-24.04-arm`上に残ります。 `docker-publish` amd64 は、 `heavy-build-main`同時実行グループを`ci.yml` `Build` (`cancel-in-progress: false`) と共有します。 Dockerエンジンは`omniroute-113-5`上にある必要があります。 2 番目のTurbopackスロットは 78 GB (2 つの× 33 ～ 37 GBとボックスの残り) には適合しません。 2 番目のスロットは、Webpack ビルドに対してのみ安全です。
+- **プルリクエスト ビルドはホストされて実行されます (2026-10-18)。** `ci.yml` `Build` 、 `push`と`workflow_dispatch`についてのみ`omni-build`に到達します。すべての`pull_request` (独自のオリジンまたはフォーク) および`merge_group`ビルドは、webpack を使用して`ubuntu-latest`上で実行されます。独自オリジンのPRスロットにルーティングされるたびに、 Turbopackビルドは 29 ～ 58 分保持し、18 個のビルドが最大 18 時間キューに入れられ、リリース ライン独自のプッシュ ビルドがスロットを取得したのは 40 ジョブに 1 回でした。ホストされている場合、同じPR Build はPRの他のジョブに次いで 8 ～ 12 分かかります。 `npm-publish`が同梱するバンドラーであるTurbopack、デフォルト ブランチの夜間の a11y ビルド (04:41 UTC)、スロットに到達するすべてのプッシュまたはディスパッチ ビルド、および`npm-publish`自体によってリリース ラインで実行され続けます。 `tests/unit/build/heavy-build-queue.test.ts` 4 節ゲートを固定します。
+- **Turbopackスロットのサイズは、測定された必要性を下回らないようにしてください。** 2026 年 10 月 18 日 18:06 に、 `omni-release`用のスペースを確保するために、スロットが56G/60Gから40G/44Gに引き下げられました。コンパイル フェーズは実行全体にわたって`MemoryHigh`で停止し (メモリPSI `full` 30 ～ 43 %)、cgroup を共有する`Runner.Listener`はジョブを更新できませんでした。 2026-10-17のオーナーの56G/60G同日に復元されました。この値未満ではビルドは失敗しません。それは混乱し、仕事は失われます。
+- **Release-Green には独自のスロットがあります (2026-10-18)。**それまで、両方の Release-Green 検証は`omni-build`で実行されていました。各プッシュ (~10/hour、1 日の 100 件のプッシュ実行のうち 97 件が作業中にキャンセルされました) と 1 日 3 回の~ 2 時間のフル スイープ (05:29 のスイープはスロットを 6 時間待機しました) —単一のビルド スロットが数回オーバーサブスクライブされ、独自のPRビルドが数時間待機していました。 `release-green`と`main-green` `OMNIROUTE_USE_TURBOPACK=0`で`omni-release` (`omniroute-113-6`のみ) をターゲットにするようになり、開始された実行は新しいプッシュによってキャンセルされなくなりました (保留中のスロットは依然としてストームを崩壊します)。 `tests/unit/build/runner-capacity-routing.test.ts`ルーティング、webpack スイッチを固定し、 `omni-release`上の何もTurbopackを使用して構築しないようにします。
+- **ライトプール: `omni-light`。** `omniroute-113`と`omniroute-113-2`バックエンド専用の`next build` (~ 5–6 GB; webpack) と`quality.yml` `lint-guard`必要とするナイトリーを実行します。 `omniroute-113` 2026 年 10 月 18 日まで`MemoryHigh=4G`を持っていましたが—そこで 54 分かけて promptfoo ビルドが回復されました。 8 GBスロットリングを削除します。
+- **意図的にリスナーを減らします。** 4 つのOmniRouteユニットは 2026 年 8 月 29 日に無効になりました—追加の各リスナーは、上記のメモリ バジェットの別のテナントです。管理者の上限は 8 (cron の`MAX_ACTIVE_RUNNERS=8` ) です。ボックス上のすべての`Runner.Listener`がカウントされ、 OmniHeuris + OmniMind 5 に 2 を加えます。
+- **Unit およびVitestジョブはホストされたままになります。** `ci.yml` 、リポジトリ変数`vars.USE_VPS_TEST_RUNNER`が`true`ある場合にのみ、そのユニット シャードとVitestジョブを`[self-hosted, omni-ci]`に送信し、その後は同じリポジトリ`pull_request`が実行される場合にのみ送信します。フォーク、 `merge_group` 、プッシュは`ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`) に残ります。変数は`false`です。 2026 年 10 月 28 日、3 つの 4 コア`omni-ci`リスナーは`npm ci`に 250 ～ 270 秒かかり、各ユニット シャードは 30 分のジョブ制限に達しました。これに対し、ホストされたシャードでは~ 634 秒で、ボックスの負荷は 17 ～ 24 でした。リスナーは削除されました。ユニットシャードのサイズのリスナーを使用せずに変数をオンに戻さないでください。
+- **ユニット カバレッジには、1 つのチェックアウト パス上のすべてのシャードが必要です。**各ユニット シャードは独自の V8 カバレッジをパーシャルにマージし、 `Coverage`ジョブは 16 のパーシャルを折りたたみます (`docs/architecture/QUALITY_GATES.md`、「ユニット カバレッジ: シャードごとにマージされる」)。パーシャルは変換の証拠を持たないため、 `prepare-v8-coverage.mjs combine`異なるチェックアウト ルート (`partial-checkout-roots-differ`) の下でマージされたパーシャルを拒否します。変数をオンにすると、同じリポジトリのプル リクエストのシャードは、独自の`_work`パスの下の自己ホスト スロットで実行され、そのようなすべてのプル リクエストの`Coverage`チェックはその拒否で失敗します。変数をオンにする前に、ユニット シャードがホストされたままになるように`ci.yml`変更するか (変数によってVitestジョブも移動します)、 `combine` 1 つのレイアウトを別のレイアウトに投影するために必要な変換証拠をパーシャルに保持させます。
+- **ランナーが忙しい間は、絶対に`/tmp`または`_work`手動で掃除しないでください。** 2 つの間にギャップがあるチェック、その後の削除は、ライブ ビルド ジョブが 2026 年 8 月 27 日にその`_work`失った方法と同じです。管理人はチェックと削除を 1 つのステップで実行します。させてください。
+- Stopping a runner mid-job cancels the job (observed live): `systemctl stop` only when its listener has no `Runner.Worker` child — and do it in one command.
+- ワークフローは、アーティファクトを`/tmp` ( RAMです) に保存してはなりません。 `$RUNNER_TEMP` (ディスク上、ランナーごと) — 1.3 GB `next-build`アーティファクトが tmpfs に到達するまでに 27 ～ 32 分かかり、ディスクからアップロードするのに 2 分かかりました。
+- `.15` VPSはホモロゲーション専用であり、 — CIランナーを実行することはありません。
 
 ## ホストされたレーン (GitHub でホストされたランナー)
 

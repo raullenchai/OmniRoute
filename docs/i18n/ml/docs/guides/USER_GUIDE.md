@@ -245,33 +245,41 @@ Models: kr/claude-sonnet-4.5, kr/claude-haiku-4.5
 
 ---
 
-## 🎨 കോംബോകൾ
+## 🎨 കോമ്പോസ്
 
-ഓരോ കാർഡിലെയും ഹാൻഡിൽ ഡ്രാഗ് ചെയ്ത് **Dashboard → Combos** എന്നതിൽ നേരിട്ട് കോംബോ കാർഡുകളുടെ ക്രമം മാറ്റാനാകും. ക്രമം SQLite-ൽ സംഭരിക്കുകയും റീലോഡ് ചെയ്യുമ്പോൾ പുനഃസ്ഥാപിക്കുകയും ചെയ്യും.
+നിങ്ങൾക്ക് നേരിട്ട് കോംബോ കാർഡുകൾ പുനഃക്രമീകരിക്കാം** ഡാഷ്ബോർഡ് → കോമ്പോസ്** ഓരോ കാർഡിലെയും ഹാൻഡിൽ വലിച്ചുകൊണ്ട്. ഓർഡർ SQLite ൽ സംഭരിക്കുകയും വീണ്ടും ലോഡുചെയ്യുമ്പോൾ പുനഃസ്ഥാപിക്കുകയും ചെയ്യുന്നു.
 
-### ഉദാഹരണം 1: സബ്സ്ക്രിപ്ഷൻ പരമാവധി പ്രയോജനപ്പെടുത്തുക → ചെലവുകുറഞ്ഞ ബാക്കപ്പ്
+### ഒരു ദാതാവിനെയോ മോഡലിനെയോ അക്കൗണ്ടിനെയോ കണ്ടെത്തുക
 
-```
-Dashboard → Combos → പുതിയത് സൃഷ്ടിക്കുക
+കോംബോ സൃഷ്ടിക്കുക അല്ലെങ്കിൽ എഡിറ്റുചെയ്യുക എന്നതിൽ, ഘട്ടം ഘട്ടമായുള്ള ദാതാവ്, മോഡൽ, അക്കൗണ്ട്, കോംബോ-റഫറൻസ് പിക്കറുകൾ എന്നിവയിൽ ഒരു പ്രാദേശിക തിരയൽ ഫീൽഡ് ഉൾപ്പെടുന്നു. പ്രദർശിപ്പിച്ചിരിക്കുന്ന പേര്, ഐഡൻ്റിഫയർ, ദാതാവിൻ്റെ അപരനാമം അല്ലെങ്കിൽ മോഡൽ ഉറവിടം എന്നിവ ഉപയോഗിച്ച് തിരയുക, തുടർന്ന് ഒരു ഫലത്തിൽ ക്ലിക്ക് ചെയ്യുക അല്ലെങ്കിൽ അമ്പടയാള കീകൾ ഉപയോഗിച്ച് എൻ്റർ ചെയ്യുക. ഒന്നിലധികം തിരയൽ പദങ്ങൾ എല്ലാം പൊരുത്തപ്പെടണം. തിരയൽ മായ്ക്കുകയോ Escape അമർത്തുകയോ ചെയ്താൽ തിരഞ്ഞെടുത്ത മൂല്യം മാറ്റമില്ലാതെ തുടരുന്നു.
 
-പേര്: premium-coding
-മോഡലുകൾ:
-  1. cc/claude-opus-4-7 (പ്രധാന സബ്സ്ക്രിപ്ഷൻ)
-  2. glm/glm-4.7 (ചെലവുകുറഞ്ഞ ബാക്കപ്പ്, $0.6/1M)
-  3. minimax/MiniMax-M2.7 (ഏറ്റവും ചെലവുകുറഞ്ഞ ഫാൾബാക്ക്, $0.3/1M)
+തിരയുമ്പോൾ സ്വയമേവയുള്ള അക്കൗണ്ട് ചോയ്സ് ദൃശ്യമാകും. ഇതിൻ്റെ ഓപ്ഷണൽ അക്കൗണ്ട് നിയന്ത്രണ ലിസ്റ്റിന് ഒരു പ്രത്യേക ഫിൽട്ടർ ഉണ്ട്: ദൃശ്യമായ ഫലങ്ങൾക്ക് പുറത്തുള്ള തിരഞ്ഞെടുത്ത അക്കൗണ്ടുകൾ തിരഞ്ഞെടുത്ത് തുടരും, എണ്ണത്തിൽ അവയും ഉൾപ്പെടുന്നു. ഇമെയിൽ സ്വകാര്യത ഓണായിരിക്കുമ്പോൾ മറഞ്ഞിരിക്കുന്ന ഇമെയിൽ ശകലങ്ങൾ തിരയാനാകില്ല. സ്റ്റെപ്പ് ചേർത്ത് കോമ്പോ സാധാരണ പോലെ സംരക്ഷിക്കുക; ഒരു ചോദ്യം ടൈപ്പുചെയ്യുന്നത് ഒന്നും സംരക്ഷിക്കുകയോ പരിശോധിക്കുകയോ ചെയ്യുന്നില്ല.
 
-CLI-യിൽ ഉപയോഗിക്കുക: premium-coding
-```
+കണക്ഷൻ-ടെസ്റ്റ് മോഡലുകൾ, ഇഷ്ടാനുസൃത CLI ഡിഫോൾട്ട്, അപരനാമ മോഡലുകൾ, സംരക്ഷിച്ച പ്രോക്സി ചോയ്സുകൾ എന്നിവയ്ക്കും ഇതേ പ്രാദേശിക തിരയൽ ലഭ്യമാണ്. നിലവിലുള്ള സേവ്, പ്രയോഗിക്കൽ, ടെസ്റ്റ് പ്രവർത്തനങ്ങൾ എന്നിവ പ്രത്യേകമായി തുടരും.
 
-### ഉദാഹരണം 2: സൗജന്യം മാത്രം (ചെലവില്ല)
+### ഉദാഹരണം 1: സബ്സ്ക്രിപ്ഷൻ → വിലകുറഞ്ഞ ബാക്കപ്പ് പരമാവധിയാക്കുക
 
 ```
-പേര്: free-combo
-മോഡലുകൾ:
-  1. if/kimi-k2.7-code (സൗജന്യ ആക്സസ് ലഭ്യമെന്ന് പട്ടികപ്പെടുത്തിയിരിക്കുന്നു; പ്രൊവൈഡർ പരിധികൾ ബാധകമായേക്കാം)
-  2. kr/qwen3-coder-next (Kiro സൗജന്യ ഫാൾബാക്ക്)
+Dashboard → Combos → Create New
 
-ചെലവ്: നിലവിൽ $0 ആയി പട്ടികപ്പെടുത്തിയിരിക്കുന്നു; നിബന്ധനകളും ലഭ്യതയും മാറിയേക്കാം
+Name: premium-coding
+Models:
+  1. cc/claude-opus-4-7 (Subscription primary)
+  2. glm/glm-4.7 (Cheap backup, $0.6/1M)
+  3. minimax/MiniMax-M2.7 (Cheapest fallback, $0.3/1M)
+
+Use in CLI: premium-coding
+```
+
+### ഉദാഹരണം 2: സൗജന്യം-മാത്രം (പൂജ്യം ചെലവ്)
+
+```
+Name: free-combo
+Models:
+  1. if/kimi-k2.7-code (listed free access; provider limits may apply)
+  2. kr/qwen3-coder-next (Kiro free fallback)
+
+Cost: currently listed as $0; terms and availability may change
 ```
 
 ---
@@ -431,7 +439,7 @@ omniroute autostart disable
 ### VPS വിന്യാസം
 
 ```bash
-git clone https://github.com/diegosouzapw/OmniRoute.git
+git clone https://github.com/cheaper-inference/OmniRoute.git
 cd OmniRoute && npm install && npm run build
 
 export JWT_SECRET="your-secure-secret-change-this"
@@ -513,8 +521,8 @@ depends="openssl"
 short_desc="Universal AI gateway with smart routing for multiple LLM providers"
 maintainer="zenobit <zenobit@disroot.org>"
 license="MIT"
-homepage="https://github.com/diegosouzapw/OmniRoute"
-distfiles="https://github.com/diegosouzapw/OmniRoute/archive/refs/tags/v${version}.tar.gz"
+homepage="https://github.com/cheaper-inference/OmniRoute"
+distfiles="https://github.com/cheaper-inference/OmniRoute/archive/refs/tags/v${version}.tar.gz"
 checksum=009400afee90a9f32599d8fe734145cfd84098140b7287990183dde45ae2245b
 system_accounts="_omniroute"
 omniroute_homedir="/var/lib/omniroute"
@@ -752,7 +760,7 @@ prefix: "<prefix>" is a reserved provider prefix — choose a different prefix (
 
 ### ചെയിനിംഗ് OmniRoute പിയേഴ്സ്
 
-മറ്റൊരു OmniRoute ഗേറ്റ്വേ a ആയി ചേർക്കാം** ഇഷ്ടാനുസൃത OpenAI-അനുയോജ്യമാണ്** ദാതാവ്. പിയറുടെ `/v1` ബേസ് URL ഉം ആ പിയർ നൽകുന്ന ഒരു സമർപ്പിത, കുറഞ്ഞ പ്രത്യേകാവകാശമുള്ള API കീയും ഉപയോഗിക്കുക.
+മറ്റൊരു OmniRoute ഗേറ്റ്വേ a ആയി ചേർക്കാം** ഇഷ്ടാനുസൃത OpenAI-അനുയോജ്യമാണ്** ദാതാവ്. പിയറിൻ്റെ `/v1` ബേസ് URL ഉം ആ പിയർ നൽകുന്ന ഒരു സമർപ്പിത, കുറഞ്ഞ പ്രത്യേകാവകാശമുള്ള API കീയും ഉപയോഗിക്കുക.
 
 പരസ്പരം അല്ലെങ്കിൽ മൾട്ടി-ഹോപ്പ് ചെയിനുകൾക്ക്, എല്ലാ ഗേറ്റ്വേയിലും ഓപ്റ്റ്-ഇൻ ലൂപ്പ് ഗാർഡ് പ്രവർത്തനക്ഷമമാക്കുക:
 
@@ -770,7 +778,7 @@ OMNIROUTE_PEER_URLS=http://gateway-a:20128/v1
 OMNIROUTE_PEER_MAX_HOPS=4
 ```
 
-വ്യക്തമായി അനുവദനീയമായ ഒരു പിയർ URL ലേക്ക് അയച്ച അഭ്യർത്ഥനകൾക്ക് മാത്രമേ `X-OmniRoute-Peer-Trace` തലക്കെട്ട് ലഭിക്കൂ. HTTP `508 Loop Detected` ഉള്ള ID അല്ലെങ്കിൽ ക്ഷീണിച്ച ഹോപ്പ് ബജറ്റ് ഒരു ഗേറ്റ്വേ നിരസിക്കുന്നു; സാധാരണ അപ്സ്ട്രീം ദാതാക്കൾക്ക് പിയർ മെറ്റാഡാറ്റ ലഭിക്കുന്നില്ല.
+വ്യക്തമായി അനുവദനീയമായ peer URL ലേക്ക് അയച്ച അഭ്യർത്ഥനകൾക്ക് മാത്രമേ `X-OmniRoute-Peer-Trace` തലക്കെട്ട് ലഭിക്കൂ. HTTP `508 Loop Detected` ഉള്ള ID അല്ലെങ്കിൽ ക്ഷീണിച്ച ഹോപ്പ് ബജറ്റ് ഒരു ഗേറ്റ്വേ നിരസിക്കുന്നു; സാധാരണ അപ്സ്ട്രീം ദാതാക്കൾക്ക് പിയർ മെറ്റാഡാറ്റ ലഭിക്കുന്നില്ല.
 
 പിയർ ചെയിനിംഗ് എന്നത് ഡാറ്റാബേസ് റെപ്ലിക്കേഷനോ ഹോസ്റ്റ് പരാജയമോ അല്ല. ഓരോ ഗേറ്റ്വേയും സ്വതന്ത്ര SQLite അവസ്ഥ, കാഷെകൾ, നിരക്ക് കൗണ്ടറുകൾ, സെഷനുകൾ എന്നിവ സൂക്ഷിക്കുന്നു. active/passive അല്ലെങ്കിൽ active/active ലഭ്യതയ്ക്കായി ആരോഗ്യ-പരിശോധിച്ച റിവേഴ്സ് പ്രോക്സി അല്ലെങ്കിൽ ക്ലയൻ്റ് പരാജയം ഉപയോഗിക്കുക, കൂടാതെ ഒന്നിലധികം റണ്ണിംഗ് OmniRoute ഇൻസ്റ്റൻസുകളിലേക്ക് ഒരു SQLite ഡാറ്റാബേസ് ഒരിക്കലും മൗണ്ട് ചെയ്യരുത്.
 
@@ -824,7 +832,7 @@ curl http://localhost:20128/api/models/catalog
 - നിങ്ങളുടെ നിലവിലെ OpenAI-അനുയോജ്യമായ `/v1` എൻഡ് പോയിൻ്റിലേക്ക് ഫോർവേഡ് ചെയ്യുന്ന ഒരു താൽക്കാലിക `https://*.trycloudflare.com` URL സൃഷ്ടിക്കുന്നു
 - ആദ്യം ആവശ്യമുള്ളപ്പോൾ മാത്രം ഇൻസ്റ്റാളേഷൻ `cloudflared` പ്രവർത്തനക്ഷമമാക്കുക; പിന്നീട് പുനരാരംഭിക്കുമ്പോൾ അതേ നിയന്ത്രിത ബൈനറി വീണ്ടും ഉപയോഗിക്കുന്നു
 - OmniRoute അല്ലെങ്കിൽ കണ്ടെയ്നർ പുനരാരംഭിച്ചതിന് ശേഷം ദ്രുത തുരങ്കങ്ങൾ സ്വയമേവ പുനഃസ്ഥാപിക്കില്ല; ആവശ്യമുള്ളപ്പോൾ ഡാഷ്ബോർഡിൽ നിന്ന് അവ വീണ്ടും പ്രവർത്തനക്ഷമമാക്കുക
-- ടണൽ URLs ക്ഷണികമാണ്, നിങ്ങൾ തുരങ്കം stop/start മാറും
+- ടണൽ URLs എഫെമെറൽ ആണ്, നിങ്ങൾ തുരങ്കം stop/start മാറും
 - നിയന്ത്രിത കണ്ടെയ്നറുകളിലെ ശബ്ദായമാനമായ QUIC UDP ബഫർ മുന്നറിയിപ്പുകൾ ഒഴിവാക്കാൻ HTTP/2 ട്രാൻസ്പോർട്ടിലേക്ക് ഡിഫോൾട്ട് നിയന്ത്രിത ദ്രുത തുരങ്കങ്ങൾ
 - നിയന്ത്രിത ഗതാഗത ചോയ്സ് അസാധുവാക്കണമെങ്കിൽ `CLOUDFLARED_PROTOCOL=quic` അല്ലെങ്കിൽ `auto` സജ്ജമാക്കുക
 - നിയന്ത്രിത ഡൗൺലോഡിന് പകരം മുൻകൂട്ടി ഇൻസ്റ്റാൾ ചെയ്ത `cloudflared` ബൈനറി ഉപയോഗിക്കാൻ നിങ്ങൾ ആഗ്രഹിക്കുന്നുവെങ്കിൽ `CLOUDFLARED_BIN` സജ്ജമാക്കുക
@@ -842,7 +850,7 @@ curl http://localhost:20128/api/models/catalog
 
 വഴി പ്രവേശനം** ഡാഷ്ബോർഡ് → വിവർത്തകൻ** . ദാതാക്കൾക്കിടയിൽ API അഭ്യർത്ഥനകൾ OmniRoute എങ്ങനെ വിവർത്തനം ചെയ്യുന്നുവെന്ന് ഡീബഗ് ചെയ്ത് ദൃശ്യവൽക്കരിക്കുക.
 
-| മോഡ്                | ഉദ്ദേശ്യം                                                                                                            |
+| മോഡ്                | ഉദ്ദേശം                                                                                                              |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | **കളിസ്ഥലം**        | source/target ഫോർമാറ്റുകൾ തിരഞ്ഞെടുക്കുക, ഒരു അഭ്യർത്ഥന ഒട്ടിക്കുക, വിവർത്തനം ചെയ്ത ഔട്ട്പുട്ട് തൽക്ഷണം കാണുക        |
 | **ചാറ്റ് ടെസ്റ്റർ** | പ്രോക്സി വഴി തത്സമയ ചാറ്റ് സന്ദേശങ്ങൾ അയയ്ക്കുകയും പൂർണ്ണ request/response സൈക്കിൾ പരിശോധിക്കുകയും ചെയ്യുക           |
@@ -882,8 +890,8 @@ curl http://localhost:20128/api/models/catalog
 - `least-used`, `cost-optimized`
 - `auto` — സ്കോർ എല്ലാ ഉദ്യോഗാർത്ഥികളിലേക്കും നയിക്കപ്പെടുന്നു
 - `lkgp` (അവസാനം അറിയപ്പെടുന്ന നല്ല ദാതാവ്) — അവസാനത്തെ വിജയകരമായ ദാതാവിന് പിൻ ചെയ്യുന്നു, തുടർന്ന് നിയമങ്ങളിലേക്ക് മടങ്ങുന്നു
-- `context-optimized` — ഏറ്റവും വലിയ സൗജന്യ സന്ദർഭ വിൻഡോ ഉള്ള മോഡൽ തിരഞ്ഞെടുക്കുന്നു
-- ഫോളോ-അപ്പ് ടേണുകൾക്കായി`context-relay` — ശൃംഖലകൾ നീണ്ട സന്ദർഭ മോഡലുകൾ
+- `context-optimized` — ആദ്യം അറിയപ്പെടുന്ന ഏറ്റവും വലിയ സന്ദർഭ വിൻഡോ ഉള്ള മോഡൽ പരീക്ഷിക്കുന്നു
+- സംഭാഷണം മറ്റൊരു അക്കൗണ്ടിലേക്ക് മാറുമ്പോൾ `context-relay` — മുൻഗണനാ ക്രമവും ഒരു ഹാൻഡ്ഓഫ് സംഗ്രഹവും
 
 #### ബാഹ്യ സ്റ്റിക്കി സെഷൻ ഹെഡർ
 
@@ -1001,7 +1009,7 @@ OmniRoute അഞ്ച് ഘടകങ്ങളുള്ള ദാതാവി�
    - **മാക്സ് ബാക്ക്ഓഫ് ഘട്ടങ്ങൾ** — ആവർത്തിച്ചുള്ള പരാജയങ്ങൾക്കുള്ള പരമാവധി എക്സ്പോണൻഷ്യൽ ബാക്ക്ഓഫ് ലെവൽ
 
 3. **പ്രൊവൈഡർ സർക്യൂട്ട് ബ്രേക്കർ** — എൻഡ്-ടു-എൻഡ് പ്രൊവൈഡർ പരാജയങ്ങൾ ട്രാക്ക് ചെയ്യുന്നു, കോൺഫിഗർ ചെയ്ത മുന്നറിയിപ്പ് പരിധിയിൽ ഒരു ദാതാവിനെ തരംതാഴ്ത്തിയതായി അടയാളപ്പെടുത്തുന്നു, കോൺഫിഗർ ചെയ്ത പരാജയ പരിധി എത്തുമ്പോൾ ബ്രേക്കർ തുറക്കുന്നു:
-   - **ഡീഗ്രേഡേഷൻ ത്രെഷോൾഡ്** — `DEGRADED` പ്രവേശിക്കുന്നതിന് മുമ്പ് തുടർച്ചയായ ദാതാവിൻ്റെ പരാജയങ്ങൾ
+   - **ഡീഗ്രഡേഷൻ ത്രെഷോൾഡ്** — `DEGRADED` പ്രവേശിക്കുന്നതിന് മുമ്പ് തുടർച്ചയായ ദാതാവിൻ്റെ പരാജയങ്ങൾ
    - **പരാജയ പരിധി** — `OPEN` പ്രവേശിക്കുന്നതിന് മുമ്പ് തുടർച്ചയായ ദാതാവിൻ്റെ പരാജയങ്ങൾ
    - **സമയപരിധി പുനഃസജ്ജമാക്കുക** ദാതാവിനെ വീണ്ടും പരിശോധിക്കുന്നതിന് മുമ്പുള്ള — ടൈം വിൻഡോ
    - **CLOSED** (ആരോഗ്യകരമായ) — അഭ്യർത്ഥനകൾ സാധാരണയായി ഒഴുകുന്നു
@@ -1075,10 +1083,10 @@ curl -X POST http://localhost:20128/api/db-backups/import \
 
 വഴി പ്രവേശനം** ഡാഷ്ബോർഡ് → ചെലവുകൾ** .
 
-| ടാബ്            | ഉദ്ദേശ്യം                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| **ബജറ്റ്**      | daily/weekly/monthly ബഡ്ജറ്റുകളും തത്സമയ ട്രാക്കിംഗും ഉപയോഗിച്ച് ഓരോ API കീയിലും ചെലവ് പരിധി സജ്ജീകരിക്കുക |
-| **വിലനിർണ്ണയം** | ഓരോ ദാതാവിനും 1K input/output ടോക്കണുകൾക്കുള്ള — വിലയുടെ മോഡൽ പ്രൈസിംഗ് എൻട്രികൾ കാണുക, എഡിറ്റ് ചെയ്യുക    |
+| ടാബ്            | ഉദ്ദേശം                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| **ബജറ്റ്**      | daily/weekly/monthly ബഡ്ജറ്റുകളും തത്സമയ ട്രാക്കിംഗും ഉപയോഗിച്ച് ഓരോ API കീയുടെയും ചെലവ് പരിധി സജ്ജീകരിക്കുക |
+| **വിലനിർണ്ണയം** | ഓരോ ദാതാവിനും 1K input/output ടോക്കണുകൾക്കുള്ള — വിലയുടെ മോഡൽ പ്രൈസിംഗ് എൻട്രികൾ കാണുക, എഡിറ്റ് ചെയ്യുക      |
 
 ```bash
 # API: Set a budget
@@ -1332,32 +1340,34 @@ curl -X POST http://localhost:20128/api/keys -H "Authorization: Bearer $OMNIROUT
 
 ## 💻 ആന്തരിക CLI
 
-സജ്ജീകരണം, ഡയഗ്നോസ്റ്റിക്സ്, റൺടൈം നിയന്ത്രണം എന്നിവയ്ക്കായി OmniRoute ഒരു ആന്തരിക CLI (`omniroute …`) സഹിതമാണ് ലഭിക്കുന്നത്. ഇത് മൂന്നാം കക്ഷി CLI-കൾക്ക് (Claude Code, Cursor, Codex, Cline, …) OmniRoute-മായി ആശയവിനിമയം നടത്താൻ കഴിയുന്ന വിധത്തിൽ അവയെ കോൺഫിഗർ ചെയ്യുന്ന ഡാഷ്ബോർഡിലെ **"CLI Tools" പേജിൽ നിന്ന് വ്യത്യസ്തമാണ്**.
+സജ്ജീകരണം, ഡയഗ്നോസ്റ്റിക്സ്, റൺടൈം നിയന്ത്രണം എന്നിവയ്ക്കായിOmniRoute ഒരു ആന്തരിക CLI (`omniroute …`) അയയ്ക്കുന്നു. ഇതാണ്** ഡാഷ്ബോർഡിലെ "CLI ടൂൾസ്" പേജിൽ നിന്ന് വേർതിരിക്കുക** , അത് മൂന്നാം കക്ഷി CLIs കോൺഫിഗർ ചെയ്യുന്നു (Claude കോഡ്, Cursor, Codex, Cline, …) അതിനാൽ അവർക്ക് OmniRoute മായി സംസാരിക്കാനാകും.
 
 ```bash
-omniroute setup                    # ഇന്ററാക്ടീവ് വിസാർഡ് (പാസ്വേഡ്, പ്രൊവൈഡറുകൾ, കോമ്പോകൾ)
-omniroute setup --non-interactive  # CI-ക്ക് അനുയോജ്യം
-omniroute doctor                   # ആരോഗ്യനില ഡയഗ്നോസ്റ്റിക്സ് (ഡാറ്റ ഡയറക്ടറി, DB, പ്രൊവൈഡറുകൾ, പോർട്ടുകൾ)
-omniroute providers available      # പിന്തുണയ്ക്കുന്ന പ്രൊവൈഡറുകളെ പട്ടികപ്പെടുത്തുക
-omniroute providers list           # കോൺഫിഗർ ചെയ്ത കണക്ഷനുകളെ പട്ടികപ്പെടുത്തുക
-omniroute providers test <id>      # ഒരു പ്രൊവൈഡർ കണക്ഷൻ തത്സമയം പരിശോധിക്കുക
-omniroute combos list              # കോമ്പോകളെ പട്ടികപ്പെടുത്തുക
-omniroute combos switch <name>     # ഡിഫോൾട്ട് കോമ്പോ സജ്ജമാക്കുക
-omniroute models                   # ലഭ്യമായ മോഡലുകളെ പട്ടികപ്പെടുത്തുക (--json, --search)
-omniroute keys add | list | remove # ടെർമിനലിൽ നിന്ന് API കീകൾ കൈകാര്യം ചെയ്യുക
-omniroute backup                   # കോൺഫിഗറേഷന്റെയും DB-യുടെയും സ്നാപ്പ്ഷോട്ട് എടുക്കുക
-omniroute restore [<timestamp>]    # ഒരു സ്നാപ്പ്ഷോട്ടിൽ നിന്ന് പുനഃസ്ഥാപിക്കുക
-omniroute health                   # വിശദമായ ആരോഗ്യനില (ബ്രേക്കറുകൾ, കാഷ്, മെമ്മറി)
-omniroute quota                    # പ്രൊവൈഡർ ക്വോട്ട ഉപയോഗം
-omniroute mcp status               # MCP സെർവർ നില
-omniroute a2a status               # A2A സെർവർ നില
-omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok ടണലുകൾ
-omniroute reset-password           # അഡ്മിൻ പാസ്വേഡ് പുനഃസജ്ജമാക്കുക
-omniroute --mcp                    # stdio വഴി MCP സെർവർ ആരംഭിക്കുക
-omniroute --port 3000              # ഇഷ്ടാനുസൃത പോർട്ടിൽ സെർവർ ആരംഭിക്കുക
+omniroute setup                    # Interactive wizard (password, providers, combos)
+omniroute setup --non-interactive  # CI-friendly
+omniroute doctor                   # Local diagnostics (config, DB, ports, Node runtime, native deps)
+omniroute chat "<prompt>"          # One-shot chat prompt (also --file / --stdin)
+omniroute repl                     # Interactive terminal chat (/model, /combo, /skill, /memory)
+omniroute providers available      # List supported providers
+omniroute providers list           # List configured connections
+omniroute providers test <id>      # Live test a provider connection
+omniroute combos list              # List combos
+omniroute combos switch <name>     # Set default combo
+omniroute models                   # List available models (--json, --search)
+omniroute keys add | list | remove # Manage API keys from the terminal
+omniroute backup                   # Snapshot config + DB
+omniroute restore [<timestamp>]    # Restore from a snapshot
+omniroute health                   # Detailed health (breakers, cache, memory)
+omniroute quota                    # Provider quota usage
+omniroute mcp status               # MCP server status
+omniroute a2a status               # A2A server status
+omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok tunnels
+omniroute reset-password           # Reset the admin password
+omniroute --mcp                    # Start MCP server over stdio
+omniroute --port 3000              # Start the server on a custom port
 ```
 
-നുറുങ്ങ്: ആരോഗ്യകരമല്ലാത്ത പ്രൊവൈഡർ കണക്ഷനുകളെക്കുറിച്ച് മുന്നറിയിപ്പ് ലഭിക്കാൻ `omniroute doctor --json` നിങ്ങളുടെ മോണിറ്ററിംഗ് ടൂളുമായി ചേർത്ത് ഉപയോഗിക്കുക.
+നുറുങ്ങ്: തകർന്ന ലോക്കൽ ഇൻസ്റ്റാളിനെക്കുറിച്ച് മുന്നറിയിപ്പ് നൽകാൻ നിങ്ങളുടെ മോണിറ്ററിംഗ് ടൂളുമായി `omniroute doctor --json` ജോടിയാക്കുക. `doctor` ദാതാവിൻ്റെ കണക്ഷനുകൾ പരിശോധിക്കുന്നില്ല; അതിനായി `omniroute providers test <id>` ഉപയോഗിക്കുക.
 
 ---
 

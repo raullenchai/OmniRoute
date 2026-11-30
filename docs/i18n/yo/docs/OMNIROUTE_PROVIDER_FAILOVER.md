@@ -13,11 +13,13 @@ Ilana olupese alailewu gba laaye si awọn igbiyanju olupese mẹta, tun ṣe aw
 ## Ibi ti o kan
 
 - **Awọn akojọpọ** kuna laarin awọn ibi-afẹde wọn ni ibamu si ilana ati eto ti ara konbo.
-- **A si igboro awoṣe id** (ko si `provider/` ìpele) ti ọpọlọpọ awọn olupese ti nṣiṣe lọwọ ṣiṣẹ, laisi konbo ti orukọ gangan yẹn, ni akọkọ ti a firanṣẹ si awọn iyan itọkasi olupese. Ti igbiyanju yẹn ba kuna ni ọna ti eto imulo naa kuna lori, ibeere kanna ni a firanṣẹ si olupese ti nṣiṣẹ atẹle ti o nṣe iranṣẹ id. Idahun naa gbe `x-omniroute-fallback-attempts` pẹlu nọmba awọn olupese ti gbiyanju ṣaaju ọkan ti o dahun.
+- **A si igboro awoṣe id** (ko si `provider/` ìpele) ti ọpọlọpọ awọn olupese ti nṣiṣe lọwọ ṣiṣẹ, laisi konbo ti orukọ gangan yẹn, ni akọkọ firanṣẹ si awọn iyan itọkasi olupese. Ti igbiyanju yẹn ba kuna ni ọna ti eto imulo naa kuna lori, ibeere kanna ni a firanṣẹ si olupese ti n ṣiṣẹ atẹle ti o nṣe iranṣẹ id. Idahun naa gbe `x-omniroute-fallback-attempts` pẹlu nọmba awọn olupese ti gbiyanju ṣaaju ọkan ti o dahun.
   - Omiiran kọọkan ni a fun ni aṣẹ ni pato bi ẹnipe itọkasi ti gbe e. Ibi-afẹde awọn bulọọki bọtini API tabi ko gba jẹ fo laisi ipe ti oke kan, ati pe alabara gba aṣiṣe ti oke gidi, kii ṣe ijusile eto imulo fun ibi-afẹde kan ti ko darukọ rara.
   - Idahun ti o kuna nikan n tẹsiwaju: ko si ohun ti o kuna lẹhin baiti ṣiṣan akọkọ.
   - Awoṣe swap ipadabọ pajawiri kan nikan lẹhin gbogbo olupese ti awoṣe ti o beere ti kuna.
   - Ibeere ti a fi si asopọ (`x-omniroute-connection`) duro lori rẹ.
-  - id (`provider/model`) ti a ti sọ tẹlẹ ko jẹ tun ọna si olupese miiran.
+  - id (`provider/model`) ti a ti sọ tẹlẹ ko ni dapada si olupese miiran.
 
 Awọn ipinlẹ ayika jẹ `closed`, `open`, ati `half_open`. A cooldown iṣeto a didi ibere; iwadii aṣeyọri tilekun iyika naa ati pe iwadii ti o kuna yoo tun ṣii.
+
+Olupese failover nṣiṣẹ inu ẹnu-ọna. Wo [Nigba ti OmniRoute funrararẹ ko le de ọdọ](architecture/RESILIENCE_GUIDE.md#when-omniroute-itself-is-unreachable) fun ihuwasi alabara lakoko ijade ẹnu-ọna kan.

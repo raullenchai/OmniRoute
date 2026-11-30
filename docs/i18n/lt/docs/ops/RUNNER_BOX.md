@@ -89,64 +89,20 @@ vienetą iš naujo — iš naujo paleiskite **po vieną vykdyklę, tik kai ji
 nenaudojama**, o nenaudojimo patikrą ir paleidimą iš naujo atlikite ta pačia
 komanda.
 
-## Eksploatavimo taisyklės
+## Veiklos taisyklės
 
-- **Vienu metu vykdomas tik vienas Turbopack komponavimas — tai užtikrinama žyma.** Kiekviena užduotis, vykdanti visą Turbopack
-  `next build`, naudoja `[self-hosted, omni-build]`, o šią žymą turi tik **`omniroute-113-5`**:
-  `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`,
-  naktinis a11y komponavimas (#16853) ir `docker-publish.yml` **amd64** (webpack sistemoje BuildKit —
-  ten Turbopack užstrigo su kritine klaida, vykdymas 33253576569). arm64 Docker etapas lieka `ubuntu-24.04-arm`.
-  `docker-publish` amd64 dalijasi `heavy-build-main` lygiagretumo grupe su `ci.yml` `Build`
-  (`cancel-in-progress: false`). Docker Engine turi veikti serveryje `omniroute-113-5`. Antram Turbopack
-  lizdui 78 GB nepakanka (2 × 33–37 GB ir likusioms serverio reikmėms); antras lizdas saugus tik
-  webpack komponavimams.
-- **Ištraukimo užklausų komponavimai vykdomi prieglobos infrastruktūroje (2026-10-18).** `ci.yml` `Build` pasiekia `omni-build` tik per
-  `push` ir `workflow_dispatch`; kiekvienos `pull_request` (iš savo ar atskiros repozitorijos) ir `merge_group` komponavimas
-  vykdomas `ubuntu-latest` aplinkoje su webpack. Kai kiekviena savo repozitorijos PR buvo nukreipiama į šį lizdą, Turbopack
-  komponavimas jį užimdavo 29–58 min., 18 komponavimų eilėje laukė iki 18 val., o pačios leidimo šakos `push` komponavimas
-  gavo lizdą vieną kartą iš 40 užduočių. Prieglobos infrastruktūroje tas pats PR komponavimas trunka 8–12 min. ir vykdomas kartu su kitomis
-  PR užduotimis. Turbopack, t. y. `npm-publish` platinamas paketų kūrimo įrankis, leidimo šakoje ir toliau tikrinamas
-  naktiniu numatytosios šakos a11y komponavimu (04:41 UTC), kiekvienu lizdą pasiekiančiu `push` ar rankiniu komponavimu
-  ir pačiu `npm-publish`. `tests/unit/build/heavy-build-queue.test.ts`
-  įtvirtina keturių sąlygų vartus.
-- **Niekada neskirkite Turbopack lizdui mažiau išteklių, nei rodo išmatuotas poreikis.** 2026-10-18 18:06 lizdo ribos buvo
-  sumažintos nuo 56G/60G iki 40G/44G, kad atsirastų vietos `omni-release`. Visą vykdymo laiką kompiliavimo etapas laikėsi ties
-  `MemoryHigh` riba (atminties PSI `full` 30–43 %), o tą pačią cgroup naudojantis `Runner.Listener`
-  negalėjo pratęsti savo užduoties nuomos. Tą pačią dieną buvo atkurti savininko 2026-10-17 nustatyti 56G/60G.
-  Nustačius mažesnę reikšmę, komponavimas nesibaigia klaida — sistema pradeda intensyviai perkėlinėti atminties puslapius, o užduotis prarandama.
-- **Release-Green turi atskirą lizdą (2026-10-18).** Iki tol abi Release-Green patikros buvo vykdomos
-  `omni-build`: po kiekvieno `push` (~10 per valandą, per vieną dieną 97 iš 100 `push` vykdymų atšaukti darbo metu)
-  ir trys ~2 val. trukmės visapusiški patikrinimai per dieną (05:29 patikrinimas lizdo laukė 6 val.) — vienintelis komponavimo
-  lizdas buvo apkrautas kelis kartus daugiau, nei galėjo apdoroti, o savo repozitorijos PR komponavimai laukė valandų valandas.
-  `release-green` ir `main-green` dabar naudoja `omni-release` (tik `omniroute-113-6`) su
-  `OMNIROUTE_USE_TURBOPACK=0`, o pradėtas vykdymas nebėra atšaukiamas dėl naujesnio `push` (laukiantis
-  lizdas vis tiek sutraukia užduočių antplūdį). `tests/unit/build/runner-capacity-routing.test.ts`
-  įtvirtina maršruto parinkimą, webpack perjungiklį ir tai, kad `omni-release` aplinkoje niekas nekomponuojama naudojant Turbopack.
-- **Lengvųjų užduočių telkinys: `omni-light`.** `omniroute-113` ir `omniroute-113-2` vykdo naktines užduotis, kurioms reikia
-  tik galinės sistemos `next build` (~5–6 GB; webpack), ir `quality.yml` `lint-guard`. `omniroute-113`
-  iki 2026-10-18 turėjo `MemoryHigh=4G` — promptfoo komponavimas ten 54 minutes sunkiai atlaisvindavo atmintį;
-  8 GB pašalina šį ribojimą.
-- **Klausymosi procesų sąmoningai mažiau.** Keturi OmniRoute vienetai buvo išjungti 2026-08-29 — kiekvienas papildomas
-  klausymosi procesas yra dar vienas pirmiau nurodyto atminties biudžeto naudotojas. Valymo užduoties viršutinė riba yra 8 (`MAX_ACTIVE_RUNNERS=8` cron užduotyje): ji skaičiuoja
-  kiekvieną serveryje veikiantį `Runner.Listener`, o OmniHeuris ir OmniMind prie mūsų penkių prideda dar du.
-- **Unit ir Vitest užduotys lieka priglobtose vykdyklėse.** `ci.yml` siunčia savo unit skeveldras ir Vitest užduotį į
-  `[self-hosted, omni-ci]` tik tada, kai saugyklos kintamasis `vars.USE_VPS_TEST_RUNNER` yra
-  `true`, ir net tada tik tos pačios saugyklos `pull_request` vykdymams; atšakos (fork), `merge_group` ir push įvykiai
-  lieka `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Kintamojo reikšmė yra
-  `false`. 2026-10-28 trims 4 branduolių `omni-ci` klausytojams `npm ci` užtruko 250–270 s, o kiekviena
-  unit skeveldra pasiekė 30 minučių užduoties ribą, palyginti su ~634 s priglobtai skeveldrai, kai serverio apkrova buvo
-  17–24. Klausytojai buvo ištrinti. Neįjunkite kintamojo vėl be klausytojų, kurių dydis tinkamas
-  unit skeveldrai.
-- **Niekada nevalykite `/tmp` ar `_work` rankiniu būdu, kol bent vienas vykdytojas užimtas.**
-  Patikrinimas ir po tam tikros pauzės atliekamas šalinimas lėmė, kad aktyvi `Build` užduotis
-  2026-08-27 prarado savo `_work`. Valymo užduotis patikrą ir šalinimą atlieka vienu veiksmu;
-  palikite tai jai.
-- Vykdytojo sustabdymas užduoties metu ją atšaukia (stebėta realioje sistemoje): `systemctl stop` vykdykite tik
-  tada, kai jo klausymosi procesas neturi antrinio `Runner.Worker` proceso — ir atlikite tai viena komanda.
-- Darbo eigos neturi laikyti artefaktų `/tmp` (tai yra RAM). Atsisiųskite į
-  `$RUNNER_TEMP` (diske, atskirai kiekvienam vykdytojui) — 1.3 GB `next-build` artefakto įrašymas į tmpfs užtruko 27–32
-  minutes, o jo įkėlimas iš disko — 2 minutes.
-- `.15` VPS skirtas tik homologacijai — jame niekada nevykdomi CI vykdytojai.
+- **Po vieną Turbopack kūrimą — užtikrina etiketė.** Kiekvienas darbas, kuriame vykdomas visas Turbopack `next build`, taikomas tik `[self-hosted, omni-build]`**`omniroute-113-5`** turi tą etiketę: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, naktinis a11y build (#16853) ir `docker-publish.yml`** amd64** (žiniatinklio paketas viduje BuildKit — Turbopack ten panikavo, paleiskite 33253576569). Ranka64 Docker koja lieka ant `ubuntu-24.04-arm`. `docker-publish` amd64 dalijasi `heavy-build-main` lygiagrečių grupe su `ci.yml` `Build` (`cancel-in-progress: false`). Docker Variklis turi būti įjungtas `omniroute-113-5`. Antras Turbopack lizdas netelpa 78 GB (2 × 33–37 GB plius likusi dėžutė); antrasis lizdas yra saugus tik kuriant žiniatinklio paketus.
+- **„Ištraukimo užklausos“ versijų vykdymas priglobtas (2026-10-18).** `ci.yml` `Build` pasiekia `omni-build` tik `push` ir `workflow_dispatch`; kiekvienas `pull_request` (savo kilmės arba šakutė) ir `merge_group` Build veikia `ubuntu-latest` su žiniatinklio paketu. Kai kiekvienas savo kilmės PR buvo nukreiptas į lizdą, Turbopack Build jį išlaikė 29–58 min., 18 versijų eilėje stovėjo iki 18 val., o pačios išleidimo linijos „push Build“ gavo lizdą kartą per 40 darbų. Priglobtas tas pats PR Build“ užtrunka 8–12 min. šalia kitų PR“ užduočių. Turbopack, siųstuvas `npm-publish`, lieka naudojamas išleidimo linijoje, kai kasnaktinė numatytosios šakos a11y versija (04:41 UTC), kiekvieną kartą paspaudžiant ar išsiuntant „Build“, pasiekiantį lizdą, ir pačiam `npm-publish`. `tests/unit/build/heavy-build-queue.test.ts` prismeigia keturių išlygų vartus.
+- **Niekada nenustatykite Turbopack lizdo dydžio, mažesnio už išmatuotą poreikį.** 2026-10-18 18:06 lizdas buvo sumažintas iš 56G/60G į 40G/44G, kad būtų vietos `omni-release`. Kompiliavimo fazė visą savo eigą buvo ties `MemoryHigh` (atmintis PSI `full` 30–43 %), o `Runner.Listener`, kuri dalijasi cgrupe, negalėjo atnaujinti savo darbo. Tą pačią dieną atstatytas savininko 2026-10-17 56G/60G. Žemiau šios vertės kūrimas nenutrūksta; tai daužosi, ir darbas prarandamas.
+- **„Release-Green“ turi savo lizdą (2026-10-18).** Iki tol abu Release-Green patvirtinimai buvo vykdomi naudojant `omni-build`: kiekvieną kartą paspaudus (~10/hour, 97 iš 100 stūmimų buvo atšaukti įpusėjus darbui per vieną dieną) ir trys ~ 2 h pilni šlavimai per dieną (05:29 valymas laukė 6 valandas — vieną prenumeruojamą lizdą ir kelis kartus viršijo savo prenumeratos lizdą). PR Builds laukė valandų valandas. `release-green` ir `main-green` dabar nukreipia į `omni-release` (tik `omniroute-113-6` ) su `OMNIROUTE_USE_TURBOPACK=0`, o pradėtas paleidimas nebeatšaukiamas naujesniu paspaudimu (laukiama vieta vis tiek sugriauna audrą). `tests/unit/build/runner-capacity-routing.test.ts` prisega maršrutą, žiniatinklio paketo jungiklį ir nieko `omni-release` nekuria naudojant Turbopack.
+- **Lengvas baseinas: `omni-light`.** `omniroute-113` ir `omniroute-113-2` paleidžia naktinius laikraščius, kuriems reikia tik backend `next build` (~ 5–6 GB; webpack ) ir `quality.yml` `lint-guard`. `omniroute-113` turėjo `MemoryHigh=4G` iki 2026-10-18 — Promptfoo versija atgavo savo kelią per 54 minutes; 8 GB pašalina droselį.
+- **Tyčia mažiau klausytojų.** Keturi OmniRoute vienetai buvo išjungti 2026-08-29 — kiekvienas papildomas klausytojas yra kitas pirmiau nurodyto atminties biudžeto nuomininkas. Prižiūrėtojo lubos yra 8 (`MAX_ACTIVE_RUNNERS=8` kronomis): ji skaičiuoja kiekvieną `Runner.Listener` ant dėžutės, o OmniHeuris + OmniMind prideda du prie mūsų penkių.
+- **Skyriaus ir Vitest darbo vietos lieka priglobtos.** `ci.yml` siunčia savo vieneto skeveldras ir Vitest užduotį į `[self-hosted, omni-ci]` tik tada, kai saugyklos kintamasis `vars.USE_VPS_TEST_RUNNER` yra `true`, o tada tik tos pačios saugyklos `pull_request` veikia; šakės, `merge_group` ir stūmimai lieka ant `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Kintamasis yra `false`. 2026-10-28 trys 4 branduolių `omni-ci` klausytojai užtruko 250–270 s `npm ci` ir kiekviena vieneto skeveldra pasiekė 30 minučių darbo ribą, o ~ 634 s priglobtam fragmentui, kai dėžutė buvo įkelta 17–24. Klausytojai buvo ištrinti. Neįjunkite kintamojo atgal be klausytojų, pritaikytų vieneto skeveldrai.
+- **Vieneto aprėpčiai reikia kiekvienos šukės viename atsiskaitymo kelyje.** Kiekviena vieneto skeveldra sujungia savo V8 aprėptį į dalį, o `Coverage` užduotis sulanksto 16 dalių (`docs/architecture/QUALITY_GATES.md`, „Vieno aprėptis: sujungta per skeveldrą“). Dalyje nėra transformacijos įrodymų, todėl `prepare-v8-coverage.mjs combine` atsisako dalinių dalių, sujungtų pagal skirtingas atsiskaitymo šaknis (`partial-checkout-roots-differ`). Įjungus kintamąjį, tos pačios saugyklos ištraukimo užklausos skeveldros paleidžiamos savarankiškai priglobtuose lizduose pagal savo `_work` kelius, o kiekvienos tokios ištraukimo užklausos `Coverage` patikra nepavyksta atmetus. Prieš įjungdami kintamąjį, arba pakeiskite `ci.yml`, kad vieneto skeveldros liktų priglobtos (kintamasis taip pat perkelia Vitest užduotį), arba nustatykite, kad dalinės dalys pateiktų transformacijos įrodymus, `combine` reikia projektuoti vieną išdėstymą į kitą.
+- **Niekada nevalykite `/tmp` ar `_work` rankomis, kai bėgikas yra užsiėmęs.** „Patikrinti, tada ištrinkite“ su atotrūkiu tarp šių dviejų dalykų rodo, kaip 2026-08-27 gyvas „Build“ darbas prarado `_work`. Prižiūrėtojas atlieka patikrinimą ir pašalinimą vienu žingsniu; tegul.
+- Sustabdžius bėgiką darbo viduryje, darbas atšaukiamas (stebimas gyvai): `systemctl stop` tik tada, kai jo klausytojas neturi `Runner.Worker` vaiko — ir atlieka tai viena komanda.
+- Darbo eigos neturi saugoti artefaktų `/tmp` (tai yra RAM). Atsisiuntimas į `$RUNNER_TEMP` (diske, vienam bėgikui) — 1,3 GB `next-build` artefaktas nusileido tmpfs faile per 27–32 minutes, o įkėlimas iš disko – per 2 minutes.
+- `.15` VPS yra tik homologacija. — niekada nepaleidžia CI bėgikų.
 
 ## Priglobta juosta („GitHub“ priglobti bėgikai)
 

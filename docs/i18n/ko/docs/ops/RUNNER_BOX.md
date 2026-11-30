@@ -83,57 +83,18 @@ runner 하나만, 유휴 상태일 때에만** 재시작하고, 유휴 상태 �
 
 ## 운영 규칙
 
-- **한 번에 하나의 Turbopack 빌드만 실행 — 레이블로 강제.** 전체 Turbopack
-  `next build`를 실행하는 모든 작업은 `[self-hosted, omni-build]`를 대상으로 하며, 해당
-  레이블은 **`omniroute-113-5`**에만 지정되어 있다: `ci.yml`의 `Build`, `npm-publish.yml`의
-  `publish`, `nightly-v4-build`, `preview-artifact`, 야간 a11y 빌드(#16853), 그리고
-  `docker-publish.yml`의 **amd64**(BuildKit 내부에서는 webpack 사용 — Turbopack이 거기서
-  패닉을 일으킴, 실행 33253576569). arm64 Docker 단계는 계속 `ubuntu-24.04-arm`에서 실행된다.
-  `docker-publish` amd64는 `ci.yml`의 `Build`와 `heavy-build-main` 동시 실행 그룹을 공유한다
-  (`cancel-in-progress: false`). Docker Engine은 `omniroute-113-5`에 있어야 한다. 두 번째
-  Turbopack 슬롯은 78 GB에 들어가지 않는다(2 × 33–37 GB에 시스템의 나머지 사용량까지 포함).
-  두 번째 슬롯은 webpack 빌드에만 안전하다.
-- **풀 리퀘스트 빌드는 호스팅 러너에서 실행(2026-10-18).** `ci.yml`의 `Build`는 `push`와
-  `workflow_dispatch`에서만 `omni-build`에 도달한다. 모든 `pull_request`(자체 origin 또는 포크)와
-  `merge_group` Build는 webpack을 사용해 `ubuntu-latest`에서 실행된다. 자체 origin PR을 모두
-  해당 슬롯으로 라우팅했을 때 Turbopack Build가 슬롯을 29–58분 동안 점유했고, 18개의 Build가
-  최대 18시간 동안 대기했으며, 릴리스 라인 자체의 push Build는 40개 작업 중 한 번만 슬롯을
-  확보했다. 호스팅 러너에서는 동일한 PR Build가 해당 PR의 다른 작업과 함께 8–12분 만에
-  완료된다. `npm-publish`가 배포하는 번들러인 Turbopack은 기본 브랜치의 야간 a11y 빌드
-  (04:41 UTC), 슬롯에 도달하는 모든 push 또는 dispatch Build, 그리고 `npm-publish` 자체를
-  통해 릴리스 라인에서 계속 검증된다. `tests/unit/build/heavy-build-queue.test.ts`가 이
-  네 가지 조건의 게이트를 고정한다.
-- **Turbopack 슬롯을 측정된 필요량보다 작게 설정해서는 안 된다.** 2026-10-18 18:06에
-  `omni-release`를 위한 공간을 확보하려고 슬롯을 56G/60G에서 40G/44G로 낮췄다. 컴파일 단계는
-  실행 내내 `MemoryHigh`에 머물렀고(memory PSI `full` 30–43 %), 동일한 cgroup을 공유하는
-  `Runner.Listener`는 작업을 갱신할 수 없었다. 2026-10-17에 소유자가 설정한 56G/60G는 같은 날
-  복원되었다. 이 값보다 낮으면 빌드가 실패하는 것이 아니라 스래싱이 발생하고 작업이 유실된다.
-- **Release-Green에는 자체 슬롯이 있음(2026-10-18).** 그전까지 두 Release-Green 검증은 모두
-  `omni-build`에서 실행되었다. 모든 push(시간당 약 10회, 하루 동안 push 실행 100개 중 97개가
-  작업 도중 취소됨)와 하루 세 번의 약 2시간짜리 전체 스윕(05:29 스윕은 슬롯을 6시간 기다림)이
-  단일 빌드 슬롯을 용량의 몇 배로 초과 구독했고, 자체 origin PR Build는 수 시간 동안 대기했다.
-  이제 `release-green`과 `main-green`은 `OMNIROUTE_USE_TURBOPACK=0`으로 `omni-release`
-  (`omniroute-113-6` 전용)를 대상으로 하며, 시작된 실행은 더 새로운 push가 발생해도 더 이상
-  취소되지 않는다(대기 슬롯에서는 여전히 폭주 작업이 하나로 축약된다).
-  `tests/unit/build/runner-capacity-routing.test.ts`는 라우팅과 webpack 전환을 고정하고,
-  `omni-release`에서 Turbopack으로 빌드되는 항목이 없음을 보장한다.
-- **경량 풀: `omni-light`.** `omniroute-113`과 `omniroute-113-2`는 백엔드 전용
-  `next build`(약 5–6 GB, webpack)가 필요한 야간 작업과 `quality.yml`의 `lint-guard`를
-  실행한다. `omniroute-113`은 2026-10-18까지 `MemoryHigh=4G`였다. 그곳에서 promptfoo 빌드는
-  54분 동안 메모리를 회수하며 간신히 진행되었고, 8 GB로 설정하면 스로틀링이 사라진다.
-- **리스너 수를 의도적으로 줄임.** 2026-08-29에 OmniRoute 유닛 네 개를 비활성화했다. 리스너가
-  추가될 때마다 위 메모리 예산을 사용하는 테넌트가 하나씩 늘어나기 때문이다. janitor의 상한은 8이다(cron의 `MAX_ACTIVE_RUNNERS=8`). 이 값은 서버의 모든 `Runner.Listener`를 세며,
-  OmniHeuris와 OmniMind가 다섯 개의 리스너에 두 개를 추가한다.
-- **Unit 및 Vitest 작업은 호스팅 러너에 남긴다.** `ci.yml`은 저장소 변수 `vars.USE_VPS_TEST_RUNNER`가 `true`일 때만, 그것도 같은 저장소의 `pull_request` 실행에 한해 unit 샤드와 Vitest 작업을 `[self-hosted, omni-ci]`로 보낸다. 포크, `merge_group`, 푸시는 `ubuntu-latest`에 남는다(`tests/unit/vps-runner-variable-scope.test.ts`). 이 변수는 `false`이다. 2026-10-28에 4코어 `omni-ci` 리스너 세 개에서 `npm ci`에 250–270초가 걸렸고, 모든 unit 샤드가 30분 작업 제한에 걸렸다. 호스팅 샤드는 약 634초였으며, 서버 부하는 17–24였다. 해당 리스너는 삭제되었다. unit 샤드에 맞게 크기를 잡은 리스너 없이 이 변수를 다시 켜지 않는다.
-- **러너가 하나라도 작업 중일 때는 `/tmp` 또는 `_work`를 절대로 수동으로 정리하지 않는다.**
-  검사와 삭제 사이에 간격이 있는 확인 후 삭제 방식 때문에 2026-08-27에 실행 중이던 Build 작업의
-  `_work`가 유실되었다. janitor는 확인과 제거를 한 단계로 수행하므로 그대로 맡긴다.
-- 작업 도중 러너를 중지하면 작업이 취소된다(실제 환경에서 확인됨). `systemctl stop`은 해당
-  리스너에 `Runner.Worker` 자식 프로세스가 없을 때만 실행하며, 반드시 하나의 명령으로 수행한다.
-- 워크플로는 아티팩트를 `/tmp`에 두어서는 안 된다(`/tmp`는 RAM이다). `$RUNNER_TEMP`로
-  다운로드해야 한다(러너별 디스크 공간). 1.3 GB `next-build` 아티팩트를 tmpfs에 저장하는 데
-  27–32분이 걸렸지만, 디스크에서는 업로드하는 데 2분이 걸렸다.
-- `.15` VPS는 검증 환경 전용이며 CI 러너를 절대로 실행하지 않는다.
+- **레이블에 의해 시행되는 — 한 번에 하나의 Turbopack 빌드입니다.** 전체 Turbopack `next build` 실행하는 모든 작업은 `[self-hosted, omni-build]` 대상으로 하며**`omniroute-113-5`** `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, nightly a11y 빌드(#16853) 및 `docker-publish.yml` 라벨이 있습니다.** amd64** ( BuildKit — Turbopack 내부의 웹팩이 패닉 상태에 빠졌습니다. 33253576569를 실행하세요). arm64 Docker 다리는 `ubuntu-24.04-arm` 에 유지됩니다. `docker-publish` amd64는 `ci.yml` `Build` (`cancel-in-progress: false`)와 `heavy-build-main` 동시성 그룹을 공유합니다. Docker 엔진은 `omniroute-113-5` 에 있어야 합니다. 두 번째 Turbopack 슬롯은 78 GB (2 × 33–37 GB + 상자의 나머지 부분)에 맞지 않습니다. 두 번째 슬롯은 웹팩 빌드에만 안전합니다.
+- **풀 요청 빌드가 호스팅되어 실행됩니다(2026-10-18).** `ci.yml` `Build` `push` 및 `workflow_dispatch` 에 대해서만 `omni-build` 에 도달합니다. 모든 `pull_request` (자체 원본 또는 포크) 및 `merge_group` Build는 webpack을 사용하여 `ubuntu-latest` 에서 실행됩니다. 자체 출처의 모든 PR 슬롯으로 라우팅되면 Turbopack 빌드는 이를 29~58분 동안 유지했고, 18개의 빌드는 최대 18시간 동안 대기했으며, 릴리스 라인의 자체 푸시 빌드는 40개의 작업에 한 번씩 슬롯을 얻었습니다. 호스팅된 동일한 PR 빌드는 PR 의 다른 작업 옆에 8~12분 정도 걸립니다. `npm-publish` 번들러인 Turbopack 은 기본 브랜치(04:41 UTC)의 야간 a11y 빌드, 슬롯에 도달하는 모든 푸시 또는 디스패치 빌드, 그리고 `npm-publish` 자체에 의해 릴리스 라인에서 계속 실행됩니다. `tests/unit/build/heavy-build-queue.test.ts` 4절 게이트를 고정합니다.
+- **Turbopack 슬롯의 크기를 측정된 요구량 이하로 조정하지 마십시오.** 2026-10-18 18:06에 `omni-release` 위한 공간을 확보하기 위해 슬롯이 56G/60G 에서 40G/44G 로 낮아졌습니다. 컴파일 단계는 전체 실행 동안 `MemoryHigh` 에 있었고(메모리 PSI `full` 30~43%) cgroup을 공유하는 `Runner.Listener` 는 작업을 갱신할 수 없었습니다. 2026-10-17 소유자의 56G/60G 같은 날 복원되었습니다. 해당 값 미만에서는 빌드가 실패하지 않습니다. 그것은 흔들리고 일자리를 잃습니다.
+- **Release-Green에는 자체 슬롯(2026-10-18)이 있습니다.** 그때까지 두 가지 Release-Green 검증은 `omni-build` 에서 실행되었습니다. 모든 푸시에서(~10/hour, 하루에 100번의 푸시 실행 중 97번이 작업 중에 취소됨) 하루에 3번의 ~ 2h 전체 스윕(05:29 스윕이 슬롯을 위해 6시간을 대기함) — 단일 빌드 슬롯이 여러 번 초과 구독되었고 자체 원본 PR 빌드가 몇 시간 동안 대기했습니다. `release-green` 및 `main-green` 이제 `OMNIROUTE_USE_TURBOPACK=0` 사용하여 `omni-release` (`omniroute-113-6` 만 해당)를 대상으로 하며 시작된 실행은 더 이상 새로운 푸시로 인해 취소되지 않습니다(보류 중인 슬롯은 여전히 폭풍을 축소합니다). `tests/unit/build/runner-capacity-routing.test.ts` 라우팅, 웹팩 스위치를 고정하며 `omni-release` 에서는 Turbopack 으로 빌드되는 것이 없습니다.
+- **라이트 풀: `omni-light`.** `omniroute-113` 및 `omniroute-113-2` 백엔드 전용 `next build` (~ 5–6 GB; webpack) 및 `quality.yml` `lint-guard` 가 필요한 nightlies를 실행합니다. `omniroute-113` 2026-10-18까지 `MemoryHigh=4G` 가지고 있었습니다 — Promptfoo 빌드는 그곳에서 54분 동안 복구되었습니다. 8 GB 조절을 제거합니다.
+- **의도적으로 청취자를 줄였습니다.** 4개의 OmniRoute 장치는 2026년 8월 29일 — 에서 비활성화되었습니다. 각 추가 수신기는 위의 메모리 예산에 대한 또 다른 테넌트입니다. 관리인 한도는 8(cron의 `MAX_ACTIVE_RUNNERS=8` )입니다. 상자에 있는 모든 `Runner.Listener` 계산하고 OmniHeuris + OmniMind 5에 2를 더합니다.
+- **Unit 및 Vitest 작업은 계속 호스팅됩니다.** `ci.yml` 저장소 변수 `vars.USE_VPS_TEST_RUNNER` `true` 일 때만 유닛 샤드와 Vitest 작업을 `[self-hosted, omni-ci]` 로 보내고 동일한 저장소 `pull_request` 실행되는 경우에만 보냅니다. 포크, `merge_group` 및 푸시는 `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`)에 유지됩니다. 변수는 `false` 입니다. 2026년 10월 28일에 3개의 4코어 `omni-ci` 리스너는 `npm ci` 의 경우 250~270초가 걸렸고 모든 단위 샤드는 30분 작업 제한에 도달했습니다. 반면 호스팅 샤드의 경우 ~ 634초는 로드가 17~24입니다. 리스너가 삭제되었습니다. 단위 샤드에 맞는 크기의 리스너 없이 변수를 다시 설정하지 마십시오.
+- **단위 적용 범위에는 하나의 결제 경로에 모든 샤드가 필요합니다.** 각 유닛 샤드는 자체 V8 적용 범위를 부분으로 병합하고 `Coverage` 작업은 16개 부분을 접습니다(`docs/architecture/QUALITY_GATES.md`, "유닛 적용 범위: 샤드당 병합"). 부분에는 변환 증거가 없으므로 `prepare-v8-coverage.mjs combine` 다른 체크아웃 루트(`partial-checkout-roots-differ`) 아래에 병합된 부분을 거부합니다. 변수가 켜져 있으면 동일한 저장소 풀 요청의 샤드가 자체 `_work` 경로 아래의 자체 호스팅 슬롯에서 실행되며 이러한 모든 풀 요청에 대한 `Coverage` 검사는 해당 거부로 인해 실패합니다. 변수를 켜기 전에 `ci.yml` 변경하여 유닛 샤드가 호스팅 상태를 유지하도록 하거나(변수는 Vitest 작업도 이동함) 부분이 `combine` 한 레이아웃을 다른 레이아웃에 투영하는 데 필요한 변환 증거를 전달하도록 합니다.
+- **주자가 바쁜 동안에는 `/tmp` 또는 `_work` 손으로 청소하지 마십시오.** 둘 사이에 간격이 있는 확인 후 삭제는 2026-08-27에 라이브 빌드 작업이 `_work` 를 잃은 방법입니다. 관리인은 확인과 제거를 한 단계로 수행합니다. 하자.
+- 작업 도중에 러너를 중지하면 작업이 취소됩니다(라이브 관찰). `systemctl stop` 리스너에 `Runner.Worker` 하위 — 가 없는 경우에만 해당 작업을 하나의 명령으로 수행합니다.
+- 워크플로는 아티팩트를 `/tmp` ( RAM)에 보관하면 안 됩니다. `$RUNNER_TEMP` 로 다운로드(디스크에서, 러너별) — 1.3 GB `next-build` 아티팩트가 tmpfs에 도달하는 데 27~32분이 걸렸고 디스크에서 업로드하는 데 2분이 걸렸습니다.
+- `.15` VPS 는 승인 전용입니다. — CI 러너를 실행하지 않습니다.
 
 ## 호스팅 레인(GitHub 호스팅 실행자)
 

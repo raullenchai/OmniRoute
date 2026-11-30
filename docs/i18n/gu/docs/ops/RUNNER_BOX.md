@@ -54,57 +54,20 @@ ssh root@192.168.0.113 'chmod +x /opt/omniroute-ops/runner-janitor.sh; apt-get i
 
 Runnerનું ડિફૉલ્ટ `KillMode=process`, unitને બંધ કે restart કરવામાં આવે ત્યારે `Runner.Worker → npm → next-build`ને જીવંત છોડી દે છે — કોઈ job જોડાયેલું ન હોવા છતાં orphan build RAM અને CPU વાપરતું રહે છે. દરેક OmniRoute unitમાં `KillMode=mixed` સાથેનું drop-in (`/etc/systemd/system/actions.runner.diegosouzapw-OmniRoute.<name>.service.d/10-killmode.conf`) હોય છે: પહેલાં listenerને SIGTERM અને `TimeoutStop` પર સમગ્ર cgroupને SIGKILL. તે unitના આગામી restart વખતે અમલમાં આવે છે — **એક સમયે માત્ર એક runnerને, અને તે idle હોય ત્યારે જ** restart કરો, તથા idle check અને restart એક જ commandમાં રાખો.
 
-## સંચાલનના નિયમો
+## ઓપરેટિંગ નિયમો
 
-- **એક સમયે માત્ર એક Turbopack બિલ્ડ — લેબલ દ્વારા લાગુ કરાયેલ.** સંપૂર્ણ Turbopack
-  `next build` ચલાવતી દરેક job `[self-hosted, omni-build]`ને લક્ષ્ય બનાવે છે, અને માત્ર **`omniroute-113-5`**
-  પાસે જ એ લેબલ છે: `ci.yml`નું `Build`, `npm-publish.yml`નું `publish`, `nightly-v4-build`,
-  `preview-artifact`, રાત્રિનું a11y બિલ્ડ (#16853) અને `docker-publish.yml`નું **amd64** (BuildKitની અંદર webpack —
-  ત્યાં Turbopack પૅનિક થયું હતું, run 33253576569). arm64 Docker લેગ `ubuntu-24.04-arm` પર જ રહે છે.
-  `docker-publish`નું amd64, `ci.yml`ના `Build` સાથે `heavy-build-main` concurrency group શેર કરે છે
-  (`cancel-in-progress: false`). Docker Engine `omniroute-113-5` પર હોવું આવશ્યક છે. બીજો Turbopack
-  slot 78 GBમાં સમાતો નથી (2 × 33–37 GB ઉપરાંત બોક્સનો બાકીનો ઉપયોગ); બીજો slot માત્ર
-  webpack બિલ્ડ માટે જ સલામત છે.
-- **Pull-request બિલ્ડ hosted પર ચાલે છે (2026-10-18).** `ci.yml`નું `Build` માત્ર
-  `push` અને `workflow_dispatch` માટે જ `omni-build` સુધી પહોંચે છે; દરેક `pull_request` (પોતાના originમાંથી કે forkમાંથી)
-  અને `merge_group` Build webpack સાથે `ubuntu-latest` પર ચાલે છે. પોતાના originની દરેક PRને slot તરફ route કરવાથી,
-  Turbopack Buildએ તેને 29–58 મિનિટ સુધી રોકી રાખ્યો, 18 Builds વધુમાં વધુ 18 કલાક સુધી queueમાં રહ્યાં, અને release lineના
-  પોતાના push Buildને 40 jobsમાં માત્ર એક વાર slot મળ્યો. Hosted પર એ જ PR Build, PRની અન્ય
-  jobsની સાથે 8–12 મિનિટ લે છે. `npm-publish` જે bundler મોકલે છે તે Turbopack, release line પર
-  default branchના રાત્રિના a11y બિલ્ડ (04:41 UTC), slot સુધી પહોંચતા દરેક push અથવા dispatch Build,
-  અને ખુદ `npm-publish` દ્વારા સતત ચકાસાતું રહે છે. `tests/unit/build/heavy-build-queue.test.ts`
-  ચાર-clause gateને સ્થિર રાખે છે.
-- **Turbopack slotનું કદ તેની માપેલી જરૂરિયાત કરતાં ક્યારેય ઓછું ન રાખવું.** 2026-10-18ના રોજ 18:06 વાગ્યે
-  `omni-release` માટે જગ્યા બનાવવા slotને 56G/60Gથી ઘટાડીને 40G/44G કરવામાં આવ્યું હતું. compile phase તેના
-  આખા run દરમિયાન `MemoryHigh` પર જ રહ્યું (memory PSI `full` 30–43 %), અને cgroup શેર કરતું
-  `Runner.Listener` તેની jobનું નવીનીકરણ કરી શક્યું નહીં. 2026-10-17ના માલિકના 56G/60Gને એ જ દિવસે પુનઃસ્થાપિત
-  કરવામાં આવ્યું. એ મૂલ્યથી નીચે build નિષ્ફળ થતું નથી; તે સતત thrash થાય છે અને job ગુમ થઈ જાય છે.
-- **Release-Green પાસે પોતાનો slot છે (2026-10-18).** ત્યાં સુધી બંને Release-Green validations
-  `omni-build` પર ચાલતાં હતાં: દરેક push પર (~10/hour, એક દિવસમાં 100માંથી 97 push runs કામની વચ્ચે જ રદ થયાં)
-  અને દરરોજ ત્રણ ~2 hના સંપૂર્ણ sweeps (05:29નો sweep slot માટે 6 h રાહ જોતો રહ્યો) — એકમાત્ર build
-  slotની ક્ષમતા કરતાં અનેક ગણું વધારે ભાર હતો અને પોતાના originની PR Buildsને કલાકો સુધી રાહ જોવી પડતી હતી.
-  `release-green` અને `main-green` હવે `OMNIROUTE_USE_TURBOPACK=0` સાથે `omni-release`
-  (માત્ર `omniroute-113-6`)ને લક્ષ્ય બનાવે છે, અને શરૂ થયેલો run હવે નવા pushને કારણે રદ થતો નથી (pending
-  slot હજી પણ આ વાવાઝોડાને સંકુચિત કરે છે). `tests/unit/build/runner-capacity-routing.test.ts`
-  routing, webpack switch અને `omni-release` પર કંઈપણ Turbopackથી build થતું નથી તે સ્થિર રાખે છે.
-- **હળવો pool: `omni-light`.** `omniroute-113` અને `omniroute-113-2` એવી રાત્રિની jobs ચલાવે છે જેને
-  ફક્ત backend માટેનું `next build` (~5–6 GB; webpack) અને `quality.yml`નું `lint-guard` જોઈએ છે. `omniroute-113`
-  પર 2026-10-18 સુધી `MemoryHigh=4G` હતું — promptfoo build ત્યાં memory reclaim વચ્ચે 54 મિનિટ સુધી ધીમે ચાલતું
-  રહ્યું; 8 GBથી throttling દૂર થાય છે.
-- **ઓછા listeners ઇરાદાપૂર્વક રાખ્યા છે.** 2026-08-29ના રોજ ચાર OmniRoute units અક્ષમ કરવામાં આવ્યાં હતાં — દરેક વધારાનું
-  listener ઉપરોક્ત memory budget માટે વધુ એક tenant છે. janitorની મહત્તમ મર્યાદા 8 છે (`MAX_ACTIVE_RUNNERS=8` cronમાં): તે
-  બોક્સ પરના દરેક `Runner.Listener`ને ગણે છે, અને અમારા પાંચ ઉપરાંત OmniHeuris + OmniMind બીજા બે ઉમેરે છે.
-- **Unit અને Vitest જોબ્સ હોસ્ટેડ જ રહે છે.** `ci.yml` તેના unit shards અને Vitest જોબને `[self-hosted, omni-ci]` પર ત્યારે જ મોકલે છે જ્યારે repository variable `vars.USE_VPS_TEST_RUNNER` `true` હોય, અને ત્યારે પણ ફક્ત એ જ repositoryના `pull_request` runs માટે; forks, `merge_group` અને pushes `ubuntu-latest` પર જ રહે છે (`tests/unit/vps-runner-variable-scope.test.ts`). આ variable `false` છે. 2026-10-28ના રોજ ત્રણ 4-core `omni-ci` listenersને `npm ci` માટે 250–270 s લાગ્યા અને દરેક unit shard 30 મિનિટની જોબ મર્યાદાએ પહોંચી ગયું, જ્યારે હોસ્ટેડ shardને ~634 s લાગે છે; તે સમયે બોક્સનો load 17–24 હતો. આ listeners કાઢી નાખવામાં આવ્યા. unit shard માટે યોગ્ય કદના listeners વિના આ variable ફરી ચાલુ ન કરો.
-- **કોઈપણ runner વ્યસ્ત હોય ત્યારે `/tmp` અથવા `_work`ને ક્યારેય હાથથી સાફ ન કરવું.**
-  તપાસ અને deletion વચ્ચે સમયગાળો ધરાવતી check-then-delete પ્રક્રિયાને કારણે 2026-08-27ના રોજ ચાલુ Build jobએ તેનું
-  `_work` ગુમાવ્યું હતું. janitor તપાસ અને removal એક જ પગલામાં કરે છે;
-  તેને જ કરવા દો.
-- jobની વચ્ચે runnerને બંધ કરવાથી job રદ થાય છે (live અવલોકન): `systemctl stop` માત્ર ત્યારે જ
-  ચલાવો જ્યારે તેના listener પાસે કોઈ `Runner.Worker` child ન હોય — અને આ કામ એક જ commandમાં કરો.
-- Workflowsએ artefactsને `/tmp`માં રાખવા નહીં (તે RAM છે). તેને
-  `$RUNNER_TEMP`માં download કરો (disk પર, દરેક runner માટે અલગ) — 1.3 GBના `next-build` artefactને tmpfs પર પહોંચવામાં 27–32
-  મિનિટ લાગી હતી અને disk પરથી upload કરવામાં 2 મિનિટ લાગી હતી.
-- `.15` VPS માત્ર homologation માટે છે — તેના પર ક્યારેય CI runners ચાલતા નથી.
+- **એક સમયે એક Turbopack બિલ્ડ — લેબલ દ્વારા લાગુ કરવામાં આવે છે.** દરેક જોબ કે જે સંપૂર્ણ Turbopack `next build` ચલાવે છે `[self-hosted, omni-build]`, અને માત્ર**`omniroute-113-5`** તે લેબલ વહન કરે છે: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, the nightly a11y બિલ્ડ (#16853) અને `docker-publish.yml`** amd64** ( BuildKit — Turbopack ની અંદર વેબપેક ગભરાઈ ગયો, 33253576569 ચલાવો). આર્મ64 Docker લેગ `ubuntu-24.04-arm` પર રહે છે. `docker-publish` amd64 `ci.yml` `Build` (`cancel-in-progress: false`) સાથે `heavy-build-main` સહવર્તી જૂથને શેર કરે છે. Docker એન્જિન `omniroute-113-5` પર હોવું આવશ્યક છે. બીજો Turbopack સ્લોટ 78 GB (2 × 33–37 GB વત્તા બાકીના બૉક્સમાં) ફિટ થતો નથી; બીજો સ્લોટ ફક્ત વેબપેક બિલ્ડ્સ માટે જ સલામત છે.
+- **પુલ-રિક્વેસ્ટ બિલ્ડ્સ હોસ્ટ કરવામાં આવે છે (2026-10-18).** `ci.yml` `Build` માત્ર `push` અને `workflow_dispatch` માટે `omni-build` સુધી પહોંચે છે; દરેક `pull_request` (પોતાનું મૂળ અથવા ફોર્ક) અને `merge_group` બિલ્ડ વેબપેક સાથે `ubuntu-latest` પર ચાલે છે. દરેક પોતાના મૂળના PR સ્લોટ તરફ રૂટ કર્યા પછી, Turbopack બિલ્ડે તેને 29-58 મિનિટ સુધી પકડી રાખ્યું, 18 બિલ્ડ્સ 18 કલાક સુધી કતારમાં, અને રિલીઝ લાઇનના પોતાના પુશ બિલ્ડને 40 જોબ્સમાં એકવાર સ્લોટ મળ્યો. હોસ્ટ કરેલ, સમાન PR બિલ્ડ PR ની અન્ય નોકરીઓની બાજુમાં 8-12 મિનિટ લે છે. Turbopack, બંડલર `npm-publish` જહાજો, ડિફૉલ્ટ બ્રાન્ચ (04:41 UTC) ના રાત્રિના a11y બિલ્ડ દ્વારા, સ્લોટ સુધી પહોંચતા દરેક પુશ અથવા ડિસ્પેચ બિલ્ડ દ્વારા અને `npm-publish` દ્વારા જ રિલીઝ લાઇન પર કસરત કરે છે. `tests/unit/build/heavy-build-queue.test.ts` ચાર-ક્લોઝના ગેટને પિન કરે છે.
+- **Turbopack સ્લોટને તેની માપેલી જરૂરિયાતથી નીચે કદી કદી ન આપો.** 2026-10-18 ના રોજ 18:06 વાગ્યે `omni-release` માટે જગ્યા બનાવવા માટે સ્લોટને 56G/60G થી 40G/44G કરવામાં આવ્યો હતો. કમ્પાઇલ તબક્કો તેના સમગ્ર રન માટે `MemoryHigh` પર બેઠો હતો (મેમરી PSI `full` 30–43 %), અને `Runner.Listener`, જે cgroupને શેર કરે છે, તેનું કામ રિન્યુ કરી શક્યું નથી. માલિકની 2026-10-17ની 56G/60G તે જ દિવસે પુનઃસ્થાપિત કરવામાં આવી હતી. તે મૂલ્યની નીચે બિલ્ડ નિષ્ફળ થતું નથી; તે થ્રેશ કરે છે, અને નોકરી ખોવાઈ જાય છે.
+- **રીલીઝ-ગ્રીનનો પોતાનો સ્લોટ છે (2026-10-18).** ત્યાં સુધી બંને રીલીઝ-ગ્રીન માન્યતાઓ `omni-build` પર ચાલી હતી : દરેક પુશ પર (~10/hour, 100 માંથી 97 પુશ એક દિવસમાં કામના મધ્યમાં રદ કરવામાં આવે છે) અને દિવસમાં ત્રણ ~ 2 કલાક પૂર્ણ સ્વીપ (05:29 સ્વીપ રાહ જોવામાં આવે છે) 6 કલાકમાં સિંગલ-લોટ — માટે ઘણાબધા સ્ક્રાઇબ કરવામાં આવ્યા હતા. સમય પૂરો થયો અને પોતાના મૂળના PR બિલ્ડ્સ કલાકો સુધી રાહ જોતા હતા. `release-green` અને `main-green` હવે `omni-release` (ફક્ત `omniroute-113-6` ) ને `OMNIROUTE_USE_TURBOPACK=0` વડે લક્ષ્ય બનાવે છે, અને નવા પુશ દ્વારા શરૂ કરાયેલ રન હવે રદ કરવામાં આવશે નહીં (બાકી સ્લોટ હજુ પણ તોફાનને તોડે છે). `tests/unit/build/runner-capacity-routing.test.ts` રૂટીંગને પિન કરે છે, વેબપેક સ્વિચ કરે છે અને `omni-release` પર કંઈપણ Turbopack સાથે બિલ્ડ થતું નથી.
+- **લાઇટ પૂલ: `omni-light`.** `omniroute-113` અને `omniroute-113-2` નાઈટલીઝ ચલાવે છે જેને બેકએન્ડ-ઓન્લી `next build` (~ 5–6 GB; વેબપેક) અને `quality.yml` `lint-guard` જરૂર હોય છે. `omniroute-113` પાસે 2026-10-18 — સુધી `MemoryHigh=4G` હતી પ્રોમ્પ્ટફૂ બિલ્ડે ત્યાં 54 મિનિટમાં ફરી દાવો કર્યો; 8 GB થ્રોટલિંગને દૂર કરે છે.
+- **હેતુસર ઓછા શ્રોતાઓ.** 2026-08-29 — ના રોજ ચાર OmniRoute એકમો નિષ્ક્રિય કરવામાં આવ્યા હતા દરેક વધારાના સાંભળનાર ઉપરના મેમરી બજેટ માટે અન્ય ભાડૂત છે. દરવાનની ટોચમર્યાદા 8 છે ( ક્રોનમાં`MAX_ACTIVE_RUNNERS=8` ): તે બૉક્સ પર દરેક `Runner.Listener` ગણે છે, અને OmniHeuris + OmniMind અમારા પાંચમાં બે ઉમેરો.
+- **યુનિટ અને Vitest નોકરીઓ હોસ્ટ રહે છે.** `ci.yml` તેના યુનિટ શાર્ડ્સ અને Vitest જોબને `[self-hosted, omni-ci]` ને ત્યારે જ મોકલે છે જ્યારે રિપોઝીટરી વેરીએબલ `vars.USE_VPS_TEST_RUNNER` `true` હોય, અને પછી માત્ર સમાન-રિપોઝીટરી `pull_request` માટે ચાલે છે; ફોર્ક્સ, `merge_group` અને પુશ `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`) પર રહે છે. ચલ `false` છે. 2026-10-28ના રોજ ત્રણ 4-કોર `omni-ci` શ્રોતાઓએ `npm ci` માટે 250–270 s લીધા અને દરેક યુનિટ શાર્ડ 30-મિનિટની જોબ લિમિટને ફટકારે છે, જ્યારે હોસ્ટેડ શાર્ડ માટે ~ 634 s સામે બોક્સ 17-24 લોડ પર હતું. શ્રોતાઓને કાઢી નાખવામાં આવ્યા હતા. એકમ શાર્ડ માટે શ્રોતાઓના કદ વિના ચલને પાછું ચાલુ કરશો નહીં.
+- **યુનિટ કવરેજને એક ચેકઆઉટ પાથ પર દરેક શાર્ડની જરૂર છે.** દરેક યુનિટ શાર્ડ તેના પોતાના V8 કવરેજને આંશિકમાં મર્જ કરે છે અને `Coverage` જોબ 16 આંશિકોને ફોલ્ડ કરે છે (`docs/architecture/QUALITY_GATES.md`, "યુનિટ કવરેજ: શાર્ડ દીઠ મર્જ"). આંશિક કોઈ રૂપાંતર પુરાવા ધરાવતું નથી, તેથી `prepare-v8-coverage.mjs combine` જુદા જુદા ચેકઆઉટ રૂટ (`partial-checkout-roots-differ`) હેઠળ મર્જ થયેલા આંશિકોને નકારે છે. વેરીએબલ ચાલુ સાથે, સમાન-રિપોઝીટરી પુલ વિનંતીના શાર્ડ્સ તેમના પોતાના `_work` પાથ હેઠળ સ્વ-હોસ્ટેડ સ્લોટ પર ચાલે છે, અને આવી દરેક પુલ વિનંતીની `Coverage` તપાસ તે ઇનકાર સાથે નિષ્ફળ જાય છે. વેરીએબલને ચાલુ કરતા પહેલા, કાં તો `ci.yml` બદલો જેથી એકમ શાર્ડ હોસ્ટ રહે (વેરીએબલ પણ Vitest જોબને ખસેડે), અથવા આંશિકોને એક લેઆઉટને બીજા પર પ્રોજેક્ટ કરવા માટે `combine` રૂપાંતર પુરાવાની જરૂર હોય.
+- **કોઈપણ દોડવીર વ્યસ્ત હોય ત્યારે ક્યારેય હાથથી `/tmp` અથવા `_work` સાફ કરશો નહીં.** બંને વચ્ચેના ગેપ સાથે ચેક-પછી કાઢી નાખવું એ છે કે કેવી રીતે લાઇવ બિલ્ડ જોબ 2026-08-27ના રોજ તેનું `_work` ગુમાવ્યું. દરવાન એક પગલામાં તપાસ અને દૂર કરે છે; તે દો.
+- રનરને મિડ-જોબ રોકવાથી જોબ રદ થાય છે (લાઇવ અવલોકન): `systemctl stop` ત્યારે જ જ્યારે તેના સાંભળનાર પાસે `Runner.Worker` ચાઇલ્ડ — ન હોય અને તે એક આદેશમાં કરો.
+- વર્કફ્લોએ `/tmp` માં કલાકૃતિઓ પાર્ક કરવી જોઈએ નહીં (તે RAM છે). `$RUNNER_TEMP` પર ડાઉનલોડ કરો (ડિસ્ક પર, રનર દીઠ) — 1.3 GB `next-build` આર્ટફેક્ટને tmpfs પર ઉતરવામાં 27-32 મિનિટ અને ડિસ્કમાંથી અપલોડ કરવામાં 2 મિનિટનો સમય લાગ્યો.
+- `.15` VPS એ હોમોલોગેશન-ઓન્લી છે — ક્યારેય CI રનર્સ ચલાવતું નથી.
 
 ## હોસ્ટેડ લેન (GitHub-હોસ્ટેડ દોડવીરો)
 

@@ -88,73 +88,20 @@ egység következő újraindításakor lép életbe — egyszerre **csak egy fut
 újra, kizárólag akkor, amikor tétlen**, és a tétlenség ellenőrzését, valamint az
 újraindítást ugyanabban a parancsban végezd el.
 
-## Üzemeltetési szabályok
+## Működési szabályok
 
-- **Egyszerre csak egy Turbopack-build — címkével kikényszerítve.** Minden teljes Turbopack
-  `next build` parancsot futtató feladat a `[self-hosted, omni-build]` célra irányul, és csak az
-  **`omniroute-113-5`** rendelkezik ezzel a címkével: `ci.yml` `Build`, `npm-publish.yml` `publish`,
-  `nightly-v4-build`, `preview-artifact`, az éjszakai a11y-build (#16853), valamint a
-  `docker-publish.yml` **amd64** ága (webpack a BuildKiten belül — a Turbopack ott pánikhibával
-  leállt, 33253576569-es futás). Az arm64 Docker-ág továbbra is az `ubuntu-24.04-arm` célon marad.
-  A `docker-publish` amd64 ága megosztja a `heavy-build-main` konkurenciacsoportot a `ci.yml`
-  `Build` feladatával (`cancel-in-progress: false`). A Docker Engine-nek az `omniroute-113-5`
-  gépen kell lennie. Egy második Turbopack-hely nem fér bele a 78 GB-ba (2 × 33–37 GB, plusz a
-  gép többi terhelése); egy második hely csak webpack-buildekhez biztonságos.
-- **A pull requestek Build feladatai hosztolt futtatókon futnak (2026-10-18).** A `ci.yml` `Build`
-  csak `push` és `workflow_dispatch` esetén jut el az `omni-build` célra; minden `pull_request`
-  (saját eredetű vagy forkból érkező) és `merge_group` Build az `ubuntu-latest` célon, webpackkel
-  fut. Amikor minden saját eredetű PR erre a helyre volt irányítva, egy Turbopack-Build 29–58
-  percig foglalta azt, 18 Build akár 18 órán át várakozott, és a kiadási ág saját push Buildje
-  40 feladatból egyszer kapta meg a helyet. Hosztolt futtatón ugyanez a PR-Build 8–12 percig tart
-  a PR többi feladata mellett. A Turbopack, vagyis az `npm-publish` által szállított bundler,
-  továbbra is tesztelve van a kiadási ágon az alapértelmezett ág éjszakai a11y-buildje (04:41 UTC),
-  minden, a helyet elérő push- vagy dispatch-Build, valamint maga az `npm-publish` által.
-  A `tests/unit/build/heavy-build-queue.test.ts` rögzíti a négyfeltételes kaput.
-- **Soha ne méretezd a Turbopack-helyet a mért igénye alá.** 2026-10-18-án 18:06-kor a hely
-  56G/60G-ről 40G/44G-re lett csökkentve, hogy hely jusson az `omni-release` számára. A fordítási
-  fázis a teljes futás alatt elérte a `MemoryHigh` értéket (a memória-PSI `full` értéke 30–43 %
-  volt), és az ugyanazt a cgroupot használó `Runner.Listener` nem tudta megújítani a feladatát.
-  A tulajdonos 2026-10-17-i 56G/60G értéke még aznap vissza lett állítva. Ez alatt az érték alatt
-  a build nem hibával áll le; vergődik, és a feladat elveszik.
-- **A Release-Green saját hellyel rendelkezik (2026-10-18).** Addig mindkét Release-Green-validáció
-  az `omni-build` célon futott: minden push esetén (~10/óra, egyetlen nap alatt 100 push-futásból
-  97-et munka közben megszakítottak), továbbá naponta három, egyenként ~2 órás teljes ellenőrzés
-  során (a 05:29-es ellenőrzés 6 órát várt a helyre) — az egyetlen buildhely kapacitása többszörösen
-  túl volt terhelve, a saját eredetű PR-Buildek pedig órákig várakoztak. A `release-green` és a
-  `main-green` most az `omni-release` célra irányul (kizárólag `omniroute-113-6`),
-  `OMNIROUTE_USE_TURBOPACK=0` beállítással, és egy megkezdett futást már nem szakít meg egy újabb
-  push (a várakozó hely továbbra is összevonja a beáramló futásokat).
-  A `tests/unit/build/runner-capacity-routing.test.ts` rögzíti az útválasztást, a webpackre
-  váltást, valamint azt, hogy az `omni-release` célon semmi sem buildelhet Turbopackkel.
-- **Könnyű feladatok készlete: `omni-light`.** Az `omniroute-113` és az `omniroute-113-2` futtatja
-  azokat az éjszakai feladatokat, amelyekhez csak backendet érintő `next build` szükséges
-  (~5–6 GB; webpack), valamint a `quality.yml` `lint-guard` feladatát. Az `omniroute-113`
-  `MemoryHigh=4G` beállítással rendelkezett 2026-10-18-ig — a promptfoo-build ott 54 percen át
-  memóriavisszanyeréssel küszködött; a 8 GB megszünteti a fojtást.
-- **Szándékosan kevesebb listener.** Négy OmniRoute-egységet letiltottunk 2026-08-29-én — minden
-  további listener egy újabb fogyasztója a fenti memóriakeretnek. A janitor felső korlátja 8
-  (`MAX_ACTIVE_RUNNERS=8` a cronban): a gépen lévő összes `Runner.Listener` példányt számolja,
-  az OmniHeuris és az OmniMind pedig további kettőt ad a mi öt példányunkhoz.
-- **A Unit- és Vitest-feladatok hosztolt futtatókon maradnak.** A `ci.yml` csak akkor küldi a unit shardokat és a Vitest-feladatot a
-  `[self-hosted, omni-ci]` futtatókra, ha a `vars.USE_VPS_TEST_RUNNER` tárolóváltozó értéke
-  `true`, és akkor is csak az azonos tárolóból indított `pull_request` futtatásoknál; a forkok, a `merge_group` és a pushok
-  az `ubuntu-latest` futtatón maradnak (`tests/unit/vps-runner-variable-scope.test.ts`). A változó értéke
-  `false`. 2026-10-28-án három 4 magos `omni-ci` listenernek 250–270 s kellett az `npm ci` futtatásához, és minden
-  unit shard elérte a 30 perces feladatkorlátot, szemben egy hosztolt shard ~634 s-ával, miközben a gép terhelése
-  17–24 volt. A listenereket töröltük. Ne kapcsold vissza a változót unit shardhoz méretezett
-  listenerek nélkül.
-- **Soha ne tisztítsd kézzel a `/tmp` vagy az `_work` könyvtárat, amíg bármely runner foglalt.**
-  Egy ellenőrzés, majd az attól időben elkülönülő törlés miatt veszítette el egy élő Build-feladat
-  az `_work` könyvtárát 2026-08-27-én. A janitor egyetlen lépésben végzi el az ellenőrzést és az
-  eltávolítást; bízd rá.
-- Egy runner feladat közbeni leállítása megszakítja a feladatot (élőben megfigyelve): a
-  `systemctl stop` csak akkor használható, ha a listenernek nincs `Runner.Worker` gyermekfolyamata
-  — és mindezt egyetlen parancsban kell elvégezni.
-- A workflow-k nem tárolhatnak artefaktumokat a `/tmp` könyvtárban (az RAM-ban van). A letöltés
-  célja a `$RUNNER_TEMP` legyen (lemezen található, runnerenként külön) — az 1,3 GB-os
-  `next-build` artefaktum tmpfs-re történő letöltése 27–32 percig tartott, míg a lemezről
-  történő feltöltése 2 percig.
-- A `.15` VPS kizárólag homologációs célú — soha nem futtat CI-runnereket.
+- **Egyszerre egy Turbopack build — kényszeríti ki a címke.** Minden feladat, amely egy teljes Turbopack `next build` futtat, csak `[self-hosted, omni-build]` célozza meg**`omniroute-113-5`** ezt a címkét hordozza: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, az éjszakai a11y build (#16853) és `docker-publish.yml`** amd64** ( BuildKit — ben lévő webcsomag Turbopack ott pánikolt, futtassa a 33253576569-et). A kar64 Docker láb a `ubuntu-24.04-arm` en marad. `docker-publish` amd64 megosztja a `heavy-build-main` párhuzamossági csoportot a `ci.yml` `Build` (`cancel-in-progress: false`). Docker A motornak `omniroute-113-5` n kell lennie. A második Turbopack foglalatba nem fér bele a 78 GB (2 × 33–37 GB plusz a doboz többi része); egy második slot csak webpack összeállításokhoz biztonságos.
+- **Lekérhető Build futtatása házigazdaként (2026-10-18).** `ci.yml` `Build` csak `push` és `workflow_dispatch` esetén éri el `omni-build` ; minden `pull_request` (saját eredetű vagy fork) és `merge_group` Build `ubuntu-latest` fut webpackokkal. Minden saját eredetű PR a slothoz irányítva egy Turbopack Build 29–58 percig tartott, 18 Build 18 óráig állt sorban, és a kiadási vonal saját push Buildje 40 munkából egyszer kapta meg a slotot. Hostolt, ugyanaz a PR Build 8–12 percet vesz igénybe a PR többi feladata mellett. Turbopack, a `npm-publish` kötegelő, az alapértelmezett ág éjszakai a11y buildje (04:41 UTC), minden, a slotot elérő Build push vagy dispatch, és maga `npm-publish` gyakorlása a kiadási vonalon marad. `tests/unit/build/heavy-build-queue.test.ts` kitűzi a négytagú kaput.
+- **Soha ne méretezze a Turbopack nyílást a mért szükséglet alá.** 2026-10-18-án 18:06-kor a nyílást 56G/60G ről 40G/44G -re csökkentették, hogy helyet csináljanak `omni-release` nek. A fordítási fázis a teljes futtatás során a `MemoryHigh` n volt (memória PSI `full` 30–43%), és a ccsoporton osztozó `Runner.Listener` nem tudta megújítani a munkáját. A tulajdonos 2026-10-17 56G/60G még aznap helyreállították. Ez alatt az érték alatt a build nem sikerül; összetörik, és az állás elveszik.
+- **A Release-Green saját slottal rendelkezik (2026-10-18).** Addig mindkét Release-Green érvényesítés futott `omni-build`-n: minden lenyomásnál (~10/hour, 100 push-futásból 97 törölt munka közben, egy nap alatt) és napi három ~ 2 órás teljes söprés (a 05:29-es sweep 6 órát várt a saját előfizetéses —, és több alkalommal is meghaladta a saját előfizetést). PR Builds órákat várt. `release-green` és `main-green` most `omni-release` (csak `omniroute-113-6` ) célozza meg `OMNIROUTE_USE_TURBOPACK=0`-val, és a megkezdett futtatást már nem törli egy újabb push (a függőben lévő slot továbbra is összeomolja a vihart). `tests/unit/build/runner-capacity-routing.test.ts` rögzíti az útválasztást, a webpack kapcsolót és azt, hogy `omni-release` en semmi sem épül Turbopack-nel.
+- **Könnyű medence: `omni-light`.** `omniroute-113` és `omniroute-113-2` olyan éjszakai lapokat futtat, amelyekhez csak háttérben kell `next build` (~ 5–6 GB; webpack ) és `quality.yml` `lint-guard`. `omniroute-113` `MemoryHigh=4G` volt 2026-10-18-ig. — a promptfoo build visszanyerte az utat 54 percen keresztül; 8 GB eltávolítja a fojtást.
+- **Szándékosan kevesebb hallgató.** Négy OmniRoute egységet letiltottunk 2026-08-29 — -n, minden további figyelő egy másik bérlő a fenti memória-költségvetéshez. A portás mennyezete 8 (`MAX_ACTIVE_RUNNERS=8` cron): minden `Runner.Listener` számol a dobozon, és OmniHeuris + OmniMind kettőt ad hozzá az öthöz.
+- **Az egység és Vitest állások házigazdája marad.** `ci.yml` az egységszilánkjait és a Vitest feladatot csak akkor küldi el `[self-hosted, omni-ci]`, ha a `vars.USE_VPS_TEST_RUNNER` lerakatváltozó `true`, és akkor is csak az azonos tárolóhelyen futó `pull_request` esetén; a villák, `merge_group` és a lökések `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`) maradnak. A változó a `false`. 2026. 10. 28-án három 4 magos `omni-ci` figyelő 250–270 s-ot vett igénybe `npm ci` hez, és minden egységszilánk elérte a 30 perces munkakorlátot, míg ~ 634 s egy hosztolt szilánknál, a doboz 17–24-es terhelés mellett. A hallgatókat törölték. Ne kapcsolja vissza a változót egységszilánkra méretezett hallgatók nélkül.
+- **Az egységlefedettséghez minden szilánkra szüksége van egy fizetési útvonalon.** Minden egységszilánk összevonja saját V8-as lefedettségét részlegessé, és a `Coverage` feladat összehajtja a 16 részt (`docs/architecture/QUALITY_GATES.md`, "Egységlefedettség: szilánkonként egyesítve"). A részleges nem hordoz transzformációs bizonyítékot, így `prepare-v8-coverage.mjs combine` elutasítja a különböző kijelentkezési gyökök (`partial-checkout-roots-differ`) alatt egyesített részeket. Ha a változó be van kapcsolva, az azonos tárolóhelyű lekérési kérés szilánkjai a saját `_work` útvonalaik alatt futnak, és minden ilyen lekérési kérelem `Coverage` ellenőrzése meghiúsul ezzel az elutasítással. A változó bekapcsolása előtt vagy módosítsa `ci.yml`, hogy az egységszilánkok hosztolt maradjanak (a változó a Vitest feladatot is mozgatja), vagy állítsa be a részlegeseket, hogy hordozzák a transzformációs bizonyítékot, amelyre `combine` szüksége van ahhoz, hogy az egyik elrendezést a másikra vetítse.
+- **Soha ne tisztítsa `/tmp` vagy `_work` kézzel, amíg bármelyik futó elfoglalt.** Az ellenőrzés, majd törlés, a kettő közötti hézaggal, hogyan veszítette el az élő Build munka `_work` 2026. augusztus 27-én. A házmester egy lépésben elvégzi az ellenőrzést és az eltávolítást; hagyd.
+- Egy futó munka közbeni leállítása törli a feladatot (élőben megfigyelve): `systemctl stop` csak akkor, ha a hallgatójának nincs `Runner.Worker` gyermeke —, és ezt egyetlen paranccsal hajtsa végre.
+- A munkafolyamatok nem parkolhatnak le műtermékeket `/tmp` (ez RAM). Letöltés `$RUNNER_TEMP` -re (lemezre, futónként) — az 1.3 GB `next-build` műtermék 27–32 perc alatt landolt a tmpfs-ben, és 2 perc alatt feltöltődött a lemezről.
+- A `.15` VPS csak homologizációra vonatkozik. — soha nem futtat CI futókat.
 
 ## Hosted lane (GitHub által hosztolt futók)
 

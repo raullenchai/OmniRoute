@@ -84,67 +84,20 @@ ponownym uruchomieniu jednostki — uruchamiaj ponownie **po jednym runnerze nar
 wyłącznie gdy jest bezczynny**, wykonując sprawdzenie bezczynności i ponowne uruchomienie
 w tym samym poleceniu.
 
-## Zasady eksploatacji
+## Zasady działania
 
-- **Jedna kompilacja Turbopack naraz — wymuszane przez etykietę.** Każde zadanie wykonujące pełne
-  `next build` za pomocą Turbopack jest kierowane do `[self-hosted, omni-build]`, a tylko
-  **`omniroute-113-5`** ma tę etykietę: `ci.yml` `Build`, `npm-publish.yml` `publish`,
-  `nightly-v4-build`, `preview-artifact`, nocna kompilacja a11y (#16853) oraz
-  **amd64** w `docker-publish.yml` (webpack wewnątrz BuildKit — Turbopack uległ tam awarii,
-  uruchomienie 33253576569). Etap Docker dla arm64 pozostaje na `ubuntu-24.04-arm`.
-  `docker-publish` dla amd64 współdzieli grupę współbieżności `heavy-build-main` z `Build`
-  w `ci.yml` (`cancel-in-progress: false`). Docker Engine musi znajdować się na
-  `omniroute-113-5`. Drugie miejsce dla Turbopack nie mieści się w 78 GB (2 × 33–37 GB plus
-  pozostałe procesy na maszynie); drugie miejsce jest bezpieczne wyłącznie dla kompilacji webpack.
-- **Kompilacje pull requestów działają na hostowanych runnerach (2026-10-18).** `Build` w `ci.yml`
-  trafia do `omni-build` wyłącznie dla `push` i `workflow_dispatch`; każda kompilacja
-  `pull_request` (z własnego repozytorium lub forka) oraz `merge_group` działa na
-  `ubuntu-latest` z webpack. Gdy każdy PR z własnego repozytorium był kierowany do tego miejsca,
-  kompilacja Turbopack zajmowała je przez 29–58 min, 18 kompilacji czekało w kolejce nawet 18 h,
-  a kompilacja push własnej gałęzi wydaniowej uzyskała to miejsce raz na 40 zadań. Na hostowanym
-  runnerze ta sama kompilacja PR trwa 8–12 min równolegle z pozostałymi zadaniami PR. Turbopack,
-  czyli bundler dostarczany przez `npm-publish`, pozostaje testowany na gałęzi wydaniowej przez
-  nocną kompilację a11y domyślnej gałęzi (04:41 UTC), przez każdą kompilację push lub dispatch,
-  która trafi do tego miejsca, oraz przez sam `npm-publish`.
-  `tests/unit/build/heavy-build-queue.test.ts` utrwala czteroczęściowy warunek.
-- **Nigdy nie przydzielaj miejscu dla Turbopack mniej zasobów niż wynosi zmierzone zapotrzebowanie.**
-  2026-10-18 o 18:06 limity miejsca obniżono z 56G/60G do 40G/44G, aby zrobić miejsce dla
-  `omni-release`. Faza kompilacji przez cały czas utrzymywała się na poziomie `MemoryHigh`
-  (memory PSI `full` 30–43%), a współdzielący cgroup proces `Runner.Listener` nie był w stanie
-  odnowić zadania. Wartości 56G/60G ustawione przez właściciela 2026-10-17 przywrócono tego samego
-  dnia. Poniżej tej wartości kompilacja nie kończy się błędem; zaczyna intensywnie przerzucać
-  pamięć, a zadanie zostaje utracone.
-- **Release-Green ma własne miejsce (2026-10-18).** Do tego czasu obie walidacje Release-Green
-  działały na `omni-build`: przy każdym pushu (~10/godz., 97 ze 100 uruchomień push anulowano
-  w trakcie pracy jednego dnia) oraz podczas trzech pełnych przebiegów po ~2 h dziennie
-  (przebieg o 05:29 czekał na miejsce 6 h) — pojedyncze miejsce na kompilację było przeciążone
-  kilkukrotnie ponad swoją przepustowość, a kompilacje PR z własnego repozytorium czekały godzinami.
-  `release-green` i `main-green` są teraz kierowane do `omni-release` (wyłącznie
-  `omniroute-113-6`) z `OMNIROUTE_USE_TURBOPACK=0`, a rozpoczęte uruchomienie nie jest już
-  anulowane przez nowszy push (oczekujące miejsce nadal scala lawinę uruchomień).
-  `tests/unit/build/runner-capacity-routing.test.ts` utrwala trasowanie, przełączenie na webpack
-  oraz gwarancję, że nic na `omni-release` nie jest kompilowane za pomocą Turbopack.
-- **Lekka pula: `omni-light`.** `omniroute-113` i `omniroute-113-2` wykonują nocne zadania
-  wymagające wyłącznie backendowego `next build` (~5–6 GB; webpack) oraz `lint-guard` z
-  `quality.yml`. `omniroute-113` miał `MemoryHigh=4G` do 2026-10-18 — kompilacja promptfoo
-  przez 54 min odzyskiwała tam pamięć, aby kontynuować pracę; 8 GB eliminuje ograniczanie
-  wydajności.
-- **Celowo mniej procesów nasłuchujących.** Cztery jednostki OmniRoute wyłączono 2026-08-29 —
-  każdy dodatkowy proces nasłuchujący jest kolejnym użytkownikiem opisanego powyżej budżetu
-  pamięci. Limit janitora wynosi 8 (`MAX_ACTIVE_RUNNERS=8` w cron): zlicza on każdy proces
-  `Runner.Listener` na maszynie, a OmniHeuris + OmniMind dodają dwa do naszych pięciu.
-- **Zadania Unit i Vitest pozostają hostowane.** `ci.yml` wysyła swoje shardy testów jednostkowych i zadanie Vitest do `[self-hosted, omni-ci]` tylko wtedy, gdy zmienna repozytorium `vars.USE_VPS_TEST_RUNNER` ma wartość `true`, i nawet wtedy tylko dla uruchomień `pull_request` z tego samego repozytorium; forki, `merge_group` i wypchnięcia pozostają na `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Zmienna ma wartość `false`. 2026-10-28 trzy 4-rdzeniowe procesy nasłuchujące `omni-ci` potrzebowały 250–270 s na `npm ci`, a każdy shard testów jednostkowych dochodził do 30-minutowego limitu zadania, wobec ~634 s dla shardu hostowanego, przy obciążeniu maszyny 17–24. Procesy nasłuchujące zostały usunięte. Nie włączaj ponownie tej zmiennej bez procesów nasłuchujących dobranych do rozmiaru shardu testów jednostkowych.
-- **Nigdy nie czyść ręcznie `/tmp` ani `_work`, gdy jakikolwiek runner jest zajęty.**
-  Sprawdzenie, a następnie usunięcie po pewnej przerwie sprawiło, że aktywne zadanie Build
-  utraciło swój katalog `_work` 2026-08-27. Janitor wykonuje sprawdzenie i usunięcie w jednym
-  kroku; pozwól mu to zrobić.
-- Zatrzymanie runnera w trakcie zadania anuluje je (zaobserwowano na żywo): używaj
-  `systemctl stop` tylko wtedy, gdy jego proces nasłuchujący nie ma procesu potomnego
-  `Runner.Worker` — i wykonuj to jednym poleceniem.
-- Workflow nie mogą umieszczać artefaktów w `/tmp` (to pamięć RAM). Pobieraj je do
-  `$RUNNER_TEMP` (na dysku, osobno dla każdego runnera) — zapisanie artefaktu `next-build`
-  o rozmiarze 1,3 GB w tmpfs zajęło 27–32 min, a przesłanie go z dysku 2 min.
-- VPS `.15` służy wyłącznie do homologacji — nigdy nie uruchamia runnerów CI.
+- **Jedna kompilacja Turbopack na raz — wymuszana przez etykietę.** Każde zadanie, które uruchamia pełne Turbopack `next build`, celuje `[self-hosted, omni-build]` i tylko**`omniroute-113-5`** nosi tę etykietę: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, nocna kompilacja a11y (#16853) i `docker-publish.yml`** amd64** (pakiet internetowy wewnątrz BuildKit — Turbopack tam spanikował, uruchom 33253576569). Noga arm64 Docker pozostaje na `ubuntu-24.04-arm`. `docker-publish` amd64 dzieli grupę współbieżności `heavy-build-main` z `ci.yml` `Build` (`cancel-in-progress: false`). Docker Silnik musi być włączony `omniroute-113-5`. Drugie gniazdo Turbopack nie mieści 78 GB (2 × 33–37 GB plus reszta pudełka); drugie miejsce jest bezpieczne tylko w przypadku kompilacji pakietów internetowych.
+- **Kompilacje z żądaniem ściągnięcia są uruchamiane na serwerze (18.10.2026).** `ci.yml` `Build` osiąga `omni-build` tylko dla `push` i `workflow_dispatch`; każdy `pull_request` (własnego pochodzenia lub fork) i `merge_group` Build działają na `ubuntu-latest` z pakietem internetowym. Przy każdym PR własnego pochodzenia kierowanym do gniazda, kompilacja Turbopack utrzymywała go przez 29–58 minut, 18 kompilacji czekało w kolejce do 18 godzin, a kompilacja push z linii wydawniczej otrzymywała to miejsce raz na 40 zadań. Hostowana ta sama kompilacja PR zajmuje 8–12 minut obok innych zadań PR. Turbopack, pakiet pakietowy `npm-publish`, pozostaje używany na linii wydania przez conocną kompilację a11y domyślnej gałęzi (04:41 UTC), przez każdą kompilację push lub wysyłającą, która dociera do slotu, oraz przez samo `npm-publish`. `tests/unit/build/heavy-build-queue.test.ts` przypina bramę składającą się z czterech klauzul.
+- **Nigdy nie dopasowuj rozmiaru gniazda Turbopack poniżej jego zmierzonych potrzeb.** W dniu 18.10.2026 o godzinie 18:06 slot został obniżony z 56G/60G do 40G/44G, aby zrobić miejsce dla `omni-release`. Faza kompilacji zajmowała `MemoryHigh` przez cały czas (pamięć PSI `full` 30–43%), a `Runner.Listener`, który współdzieli cgroup, nie mógł odnowić swojego zadania. 56G/60G właściciela z 2026-10-17 zostało przywrócone tego samego dnia. Poniżej tej wartości kompilacja nie powiedzie się; bije i praca zostaje utracona.
+- **Release-Green ma swoje własne miejsce (2026-10-18).** Do tego czasu obie walidacje Release-Green odbywały się na `omni-build`: przy każdym naciśnięciu (~10/hour, 97 ze 100 przebiegów wypychania zostało anulowanych w połowie pracy w ciągu jednego dnia) i trzy pełne cykle ~ po 2 godziny dziennie (przemiatanie o 05:29 czekało 6 godzin na slot) — pojedynczy slot kompilacji był kilkakrotnie przekroczony, a kompilacje PR własnego pochodzenia czekały godzinami. `release-green` i `main-green` teraz celują `omni-release` (tylko `omniroute-113-6` ) za pomocą `OMNIROUTE_USE_TURBOPACK=0`, a rozpoczęty bieg nie jest już anulowany przez nowsze push (oczekujący slot nadal zwija burzę). `tests/unit/build/runner-capacity-routing.test.ts` przypina routing, przełącznik pakietu internetowego i nic na `omni-release` nie buduje się za pomocą Turbopack.
+- **Lekki basen: `omni-light`.** `omniroute-113` i `omniroute-113-2` prowadzą nocne serwisy, które wymagają `next build` działającego wyłącznie na zapleczu (~ 5–6 GB; pakiet internetowy) i `quality.yml` `lint-guard`. `omniroute-113` miał `MemoryHigh=4G` do 18.10.2026 r. — kompilacja Promptfoo przetrwała tam 54 minuty; 8 GB usuwa dławienie.
+- **Celowo mniejsza liczba słuchaczy.** Cztery jednostki OmniRoute zostały wyłączone 29.08.2026 r. — każdy dodatkowy słuchacz to kolejny dzierżawca powyższego budżetu pamięci. Sufit woźnego wynosi 8 (`MAX_ACTIVE_RUNNERS=8` w cron): liczy każde `Runner.Listener` na pudełku, a OmniHeuris + OmniMind dodaje dwa do naszych pięciu.
+- **Zadania Unit i Vitest pozostają hostowane.** `ci.yml` wysyła swoje fragmenty jednostek i zadanie Vitest do `[self-hosted, omni-ci]` tylko wtedy, gdy zmienna repozytorium `vars.USE_VPS_TEST_RUNNER` to `true`, i wtedy tylko w przypadku uruchomienia `pull_request` w tym samym repozytorium; widelce, `merge_group` i pchnięcia pozostają na `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Zmienna to `false`. W dniu 28.10.2026 r. trzem 4-rdzeniowym słuchaczom `omni-ci` zajęło to 250–270 s dla `npm ci`, a każdy fragment jednostkowy osiągnął limit 30-minutowego zadania, w porównaniu z 634 s dla ~ w przypadku hostowanego fragmentu, przy obciążeniu 17–24. Słuchacze zostali usunięci. Nie włączaj ponownie zmiennej bez odbiorników dostosowanych do fragmentu jednostki.
+- **Zasięg jednostek wymaga każdego fragmentu na jednej ścieżce realizacji transakcji.** Każdy fragment jednostki łączy swoje własne pokrycie V8 w części, a zadanie `Coverage` składa 16 części (`docs/architecture/QUALITY_GATES.md`, „Zasięg jednostki: połączone na fragment”). Część częściowa nie zawiera dowodów transformacji, więc `prepare-v8-coverage.mjs combine` odrzuca części scalone w ramach różnych korzeni kasowania (`partial-checkout-roots-differ`). Gdy zmienna jest włączona, fragmenty żądania ściągnięcia z tego samego repozytorium działają na samodzielnie hostowanych gniazdach pod własnymi ścieżkami `_work`, a sprawdzenie przez `Coverage` każdego takiego żądania ściągnięcia kończy się niepowodzeniem w przypadku tej odmowy. Przed włączeniem zmiennej albo zmień `ci.yml`, tak aby fragmenty jednostek pozostały hostowane (zmienna przenosi również zadanie Vitest ), albo spraw, aby części składowe przenosiły dowód transformacji, `combine` potrzebuje do rzutowania jednego układu na drugi.
+- **Nigdy nie czyść `/tmp` ani `_work` ręcznie, gdy którykolwiek biegacz jest zajęty.** Opcja „Zaznacz, a następnie usuń” z przerwą między nimi pokazuje, w jaki sposób zadanie tworzenia na żywo utraciło `_work` w dniu 27.08.2026 r. Woźny przeprowadza kontrolę i przeprowadzkę w jednym kroku; niech to.
+- Zatrzymanie biegacza w połowie zadania anuluje zadanie (obserwowane na żywo): `systemctl stop` tylko wtedy, gdy jego słuchacz nie ma dziecka `Runner.Worker` — i wykonaj to jednym poleceniem.
+- Przepływy pracy nie mogą parkować artefaktów w `/tmp` (jest to RAM). Pobranie do `$RUNNER_TEMP` (na dysk, na moduł) — artefakt 1.3 GB `next-build` wylądował na tmpfs po 27–32 minutach, a przesłanie z dysku 2 minuty.
+- `.15` VPS jest — wyłącznie homologacyjnym i nigdy nie obsługuje prowadnic CI.
 
 ## Tor hostowany (biegacze hostowani na GitHubie)
 

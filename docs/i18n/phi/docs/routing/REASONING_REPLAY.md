@@ -4,9 +4,9 @@
 
 ---
 
-> **Pinagmulan ng katotohanan:** `src/lib/db/reasoningCache.ts`, `open-sse/services/reasoningCache.ts`** Huling na-update:** 2026-06-28 — v3.8.40
+> **Pinagmulan ng katotohanan:** `src/lib/db/reasoningCache.ts`, `open-sse/services/reasoningCache.ts`
 
-Kinukuha ng OmniRoute ang assistant `reasoning_content` na ginawa ng mga modelo ng thinking-mode at malinaw na ipinapalabas ito sa mga kahilingang multi-turn kapag kailangan ito ng upstream provider. Inaalis nito ang HTTP 400 na mga error na itinataas ng mga mahigpit na provider kapag ang kasaysayan ng pag-uusap ng isang kliyente ay nawawala ang pangangatwiran ng naunang pagliko.
+Kinukuha ng OmniRoute ang assistant `reasoning_content` na ginawa ng mga modelo ng thinking-mode at malinaw na ipinapalabas ito sa mga kahilingang multi-turn kapag kailangan ito ng upstream provider. Inaalis nito ang HTTP 400 na mga error na itinataas ng mga mahigpit na provider kapag ang kasaysayan ng pag-uusap ng isang kliyente ay nawawala ang pangangatwiran ng naunang turn.
 
 ## Bakit Ito Umiiral
 
@@ -36,11 +36,11 @@ Turn N+1 (client sends follow-up):
   → upstream sees consistent history → no 400
 ```
 
-Nangyayari ang pagkuha sa `open-sse/handlers/chatCore.ts` (dalawang site, sa dalawang site ng tawag sa `cacheReasoningFromAssistantMessage` ). Nangyayari ang replay sa `open-sse/translator/index.ts` pagkatapos ng pamimilit ng schema ngunit bago ipadala.
+Nangyayari ang pagkuha sa `open-sse/handlers/chatCore.ts` (dalawang site, sa dalawang site ng tawag sa `cacheReasoningFromAssistantMessage` ). Ang replay ay nangyayari sa `open-sse/translator/index.ts` pagkatapos ng schema coercion ngunit bago ipadala.
 
-Ang mga entry sa tool-call ay iniimbak sa ilalim ng `buildToolCallCacheKey()`, isang digest ng saklaw ng kahilingan at ang tool call id, kaya hindi pinipili ng parehong id na ginamit ng isa pang API key o session ang entry. Ang saklaw ay nagmula sa `buildReasoningCacheScope()`: ang API key id, kasama ang session key kapag ang kahilingan ay mayroon nito. Ang haligi `tool_call_id` at ang dashboard samakatuwid ay nagpapakita ng digest na ito para sa mga entry na iyon.
+Ang mga entry sa tool-call ay iniimbak sa ilalim ng `buildToolCallCacheKey()`, isang digest ng saklaw ng kahilingan at ang tool call id, kaya hindi pinipili ng parehong id na ginamit ng isa pang API key o session ang entry. Ang saklaw ay nagmula sa `buildReasoningCacheScope()`: ang API key id, kasama ang session key kapag ang kahilingan ay mayroon nito. Ang column `tool_call_id` at ang dashboard ay nagpapakita ng digest na ito para sa mga entry na iyon.
 
-Ang mga simpleng (non-tool-call) na pagliko ng assistant ay naiiba sa pagkaka-key: digest `buildAssistantMessageCacheKey()` ang saklaw ng session kasama ang na-normalize na OpenAI-format na transcript hanggang sa pagliko na iyon, dahil nangangailangan ang DeepSeek ng pangangatwiran ng _every_ prior turn kapag naroroon na `tools`. Para sa mga target na Responses-API (halimbawa `opencode-go/deepseek-v4-flash`, idinala sa `/responses`) ang upstream na body ay nagdadala ng `input`, hindi `messages`, kaya iniuulat ng `translateRequest()` (`open-sse/translator/index.ts`) ang pivot transcript na na-digest nito sa pamamagitan ng isang callback na opsyon at ang mga capture site ay nagdigest ng parehong transcript na iyon. Gumagana ang Responses replay pass sa OpenAI pivot para sa bawat source format, kaya Anthropic Messages clients (Claude → OpenAI → Responses) ay nire-replay din.
+Ang mga simpleng (non-tool-call) na pagliko ng assistant ay naiiba sa pagkaka-key: digest `buildAssistantMessageCacheKey()` ang saklaw ng session kasama ang na-normalize na OpenAI-format na transcript hanggang sa pagliko na iyon, dahil nangangailangan ang DeepSeek ng pangangatwiran ng _every_ prior turn kapag naroroon na `tools`. Para sa mga target na Responses-API (halimbawa `opencode-go/deepseek-v4-flash`, idinala sa `/responses`) ang upstream na body ay nagdadala ng `input`, hindi `messages`, kaya iniuulat ng `translateRequest()` (`open-sse/translator/index.ts`) ang pivot transcript na na-digest nito sa pamamagitan ng isang callback na opsyon at ang mga capture site ay nagdigest ng parehong transcript na iyon. Gumagana ang response replay pass sa OpenAI pivot para sa bawat source format, kaya Anthropic Messages clients (Claude → OpenAI → Responses) ay nire-replay din.
 
 ## Imbakan — Hybrid Memory + SQLite
 

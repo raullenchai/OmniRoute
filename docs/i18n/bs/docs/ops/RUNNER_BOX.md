@@ -78,64 +78,20 @@ s `KillMode=mixed`: prvo šalje SIGTERM listeneru, a zatim SIGKILL cijeloj cgrou
 `TimeoutStop`. Stupa na snagu pri sljedećem ponovnom pokretanju jedinice — ponovo pokrećite **jedan runner
 odjednom, samo kada nije aktivan**, pri čemu provjera neaktivnosti i ponovno pokretanje moraju biti u istoj naredbi.
 
-## Operativna pravila
+## Pravila rada
 
-- **Jedan Turbopack build istovremeno — nametnuto oznakom.** Svaki posao koji pokreće puni Turbopack
-  `next build` cilja `[self-hosted, omni-build]`, a samo **`omniroute-113-5`** ima tu
-  oznaku: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`,
-  noćni a11y build (#16853) i `docker-publish.yml` **amd64** (webpack unutar BuildKita —
-  Turbopack je tamo panično prekinuo rad, pokretanje 33253576569). Dockerova arm64 grana ostaje na `ubuntu-24.04-arm`.
-  `docker-publish` amd64 dijeli konkurentnu grupu `heavy-build-main` s `ci.yml` `Build`
-  (`cancel-in-progress: false`). Docker Engine mora biti na `omniroute-113-5`. Drugi Turbopack
-  slot ne stane u 78 GB (2 × 33–37 GB plus ostatak sistema); drugi slot siguran je samo za
-  webpack buildove.
-- **Buildovi zahtjeva za spajanje pokreću se na hostovanoj infrastrukturi (2026-10-18).** `ci.yml` `Build` doseže `omni-build` samo za
-  `push` i `workflow_dispatch`; svaki `pull_request` (iz vlastitog izvora ili forka) i `merge_group` Build
-  pokreće se na `ubuntu-latest` s webpackom. Kada je svaki PR iz vlastitog izvora bio usmjeren na taj slot, Turbopack
-  Build ga je zauzimao 29–58 min, 18 Buildova čekalo je u redu do 18 h, a vlastiti push Build
-  linije izdanja dobio je slot jednom u 40 poslova. Na hostovanoj infrastrukturi isti PR Build traje 8–12 min uz ostale
-  poslove tog PR-a. Turbopack, bundler koji `npm-publish` isporučuje, nastavlja se testirati na liniji izdanja kroz
-  noćni a11y build zadane grane (04:41 UTC), kroz svaki push ili dispatch Build koji
-  dosegne slot i kroz sam `npm-publish`. `tests/unit/build/heavy-build-queue.test.ts`
-  fiksira uslov s četiri klauzule.
-- **Nikada ne dimenzionirajte Turbopack slot ispod njegove izmjerene potrebe.** Dana 2026-10-18 u 18:06 slot je
-  smanjen s 56G/60G na 40G/44G kako bi se napravilo mjesta za `omni-release`. Faza kompajliranja bila je na
-  `MemoryHigh` tokom cijelog pokretanja (memorijski PSI `full` 30–43 %), a `Runner.Listener`, koji
-  dijeli cgroup, nije mogao obnoviti svoj posao. Vlasnikove vrijednosti 56G/60G od 2026-10-17 vraćene su
-  istog dana. Ispod te vrijednosti build ne pada; počinje intenzivno koristiti resurse, a posao se gubi.
-- **Release-Green ima vlastiti slot (2026-10-18).** Do tada su se obje Release-Green validacije
-  pokretale na `omni-build`: pri svakom pushu (~10/sat, 97 od 100 push pokretanja otkazano je usred rada u jednom danu)
-  i tri potpuna prolaza od ~2 h dnevno (prolaz u 05:29 čekao je 6 h na slot) — jedini build
-  slot bio je višestruko preopterećen, a PR Buildovi iz vlastitog izvora čekali su satima.
-  `release-green` i `main-green` sada ciljaju `omni-release` (samo `omniroute-113-6`) uz
-  `OMNIROUTE_USE_TURBOPACK=0`, a započeto pokretanje više se ne otkazuje zbog novijeg pusha (
-  slot na čekanju i dalje sažima navalu). `tests/unit/build/runner-capacity-routing.test.ts`
-  fiksira usmjeravanje, prebacivanje na webpack i činjenicu da ništa na `omni-release` ne gradi pomoću Turbopacka.
-- **Laki skup: `omni-light`.** `omniroute-113` i `omniroute-113-2` pokreću noćne poslove kojima je
-  potreban samo backend `next build` (~5–6 GB; webpack) i `quality.yml` `lint-guard`. `omniroute-113`
-  je imao `MemoryHigh=4G` do 2026-10-18 — promptfoo build se tamo 54 minute probijao kroz povrat memorije;
-  8 GB uklanja ograničavanje.
-- **Namjerno manje listenera.** Četiri OmniRoute jedinice onemogućene su 2026-08-29 — svaki dodatni
-  listener još je jedan korisnik prethodno navedenog memorijskog budžeta. Gornja granica janitora je 8 (`MAX_ACTIVE_RUNNERS=8` u cronu): on broji
-  svaki `Runner.Listener` na sistemu, a OmniHeuris + OmniMind dodaju dva na naših pet.
-- **Unit i Vitest poslovi ostaju hostovani.** `ci.yml` šalje svoje unit shardove i Vitest posao na
-  `[self-hosted, omni-ci]` samo kada je varijabla repozitorija `vars.USE_VPS_TEST_RUNNER`
-  `true`, i tada samo za `pull_request` izvršavanja iz istog repozitorija; forkovi, `merge_group` i slanja izmjena
-  ostaju na `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Varijabla je
-  `false`. Dana 2026-10-28 tri `omni-ci` listenera sa 4 jezgre trebala su 250–270 s za `npm ci`, a svaki
-  unit shard dostigao je ograničenje posla od 30 minuta, naspram ~634 s za hostovani shard, uz opterećenje sistema
-  17–24. Listeneri su obrisani. Ne uključujte ponovo varijablu bez listenera dimenzioniranih za
-  unit shard.
-- **Nikada nemojte ručno čistiti `/tmp` ili `_work` dok je bilo koji runner zauzet.**
-  Provjera pa brisanje s razmakom između ta dva koraka razlog je zbog kojeg je aktivni Build posao izgubio svoj
-  `_work` 2026-08-27. Janitor obavlja provjeru i uklanjanje u jednom koraku;
-  prepustite to njemu.
-- Zaustavljanje runnera usred posla otkazuje posao (opaženo uživo): `systemctl stop` koristite samo
-  kada njegov listener nema podređeni proces `Runner.Worker` — i uradite to jednom naredbom.
-- Tokovi rada ne smiju smještati artefakte u `/tmp` (on je u RAM-u). Preuzimajte u
-  `$RUNNER_TEMP` (na disku, zasebno za svaki runner) — artefaktu `next-build` od 1.3 GB trebalo je 27–32
-  minute da se smjesti na tmpfs i 2 minute da se otpremi s diska.
-- VPS `.15` namijenjen je samo homologaciji — na njemu se nikada ne pokreću CI runneri.
+- **Jedna Turbopack gradnja u isto vrijeme — nametnuta oznakom.** Svaki posao koji izvodi puni Turbopack `next build` cilja samo `[self-hosted, omni-build]`**`omniroute-113-5`** nosi tu oznaku: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, noćni a11y build (#16853) i `docker-publish.yml`** amd64** (webpack unutar BuildKit — Turbopack uspaničen tamo, pokrenite 33253576569). Noga arm64 Docker ostaje na `ubuntu-24.04-arm`. `docker-publish` amd64 dijeli `heavy-build-main` paralelnu grupu sa `ci.yml` `Build` (`cancel-in-progress: false`). Docker Motor mora biti na `omniroute-113-5`. Drugi Turbopack slot ne odgovara 78 GB (2 × 33–37 GB plus ostatak kutije); drugi slot je siguran samo za izradu web paketa.
+- **Pull-request Builds pokrenuti s hostom (2026-10-18).** `ci.yml` `Build` dostiže `omni-build` samo za `push` i `workflow_dispatch`; svaki `pull_request` (vlastito porijeklo ili fork) i `merge_group` Build radi na `ubuntu-latest` s webpackom. Sa svakim PR -jem sopstvenog porekla koji je prebačen u slot, Turbopack Build ga je držao 29–58 minuta, 18 buildova je stajalo u redu do 18 sati, a sopstveni push Build linije za oslobađanje je dobio slot jednom u 40 poslova. Hostovan, isti PR Build traje 8–12 minuta pored ostalih poslova PR-a. Turbopack, bundler `npm-publish` se isporučuje, ostaje uvježban na liniji za oslobađanje od strane noćne a11y build-a zadane grane (04:41 UTC), svakim push ili dispatch Build-om koji dođe do slota, i samim `npm-publish`. `tests/unit/build/heavy-build-queue.test.ts` postavlja kapiju sa četiri klauzule.
+- **Nikada nemojte dimenzionirati Turbopack utor ispod njegove izmjerene potrebe.** 2026-10-18 u 18:06 slot je spušten sa 56G/60G na 40G/44G kako bi se napravio prostor za `omni-release`. Faza kompajliranja bila je na `MemoryHigh` u cijelo vrijeme (memorija PSI `full` 30–43 %), a `Runner.Listener`, koji dijeli cgroup, nije mogao obnoviti svoj posao. Vlasnički 56G/60G od 17.10.2026. obnovljen je istog dana. Ispod te vrijednosti izgradnja neće uspjeti; lupa, i posao je izgubljen.
+- **Release-Green ima svoj slot (2026-10-18).** Do tada su obe validacije Release-Green radile na `omni-build`: na svakom pushu (~10/hour, 97 od 100 push pokretanja otkazano je usred posla u jednom danu) i tri ~ puna pomicanja po 2 h dnevno (prebacivanje u 05:29 čekalo je 6 h za pojedinačni slot) — je prekoračio sopstveni slot nekoliko puta. PR Builds čekao satima. `release-green` i `main-green` sada ciljaju `omni-release` (samo `omniroute-113-6` ) sa `OMNIROUTE_USE_TURBOPACK=0`, a započeto trčanje se više ne otkazuje novijim pritiskom (slot na čekanju i dalje urušava oluju). `tests/unit/build/runner-capacity-routing.test.ts` pinuje rutiranje, webpack switch i ništa na `omni-release` ne gradi sa Turbopack.
+- **Lagani bazen: `omni-light`.** `omniroute-113` i `omniroute-113-2` pokreću noćne programe kojima je potreban `next build` (~ 5–6 GB; webpack) i `quality.yml` `lint-guard`. `omniroute-113` je imao `MemoryHigh=4G` do 18.10.2026. — promptfoo build nije povratio svoj put kroz 54 minuta; 8 GB uklanja prigušivanje.
+- **Namjerno manje slušalaca.** Četiri OmniRoute jedinice su onemogućene 2026-08-29 — svaki dodatni slušalac je drugi zakupac za gornji memorijski budžet. Plafon za domara je 8 (`MAX_ACTIVE_RUNNERS=8` u cron): broji svaki `Runner.Listener` na kutiji, a OmniHeuris + OmniMind dodaje dva našim pet.
+- **Poslovi jedinica i Vitest ostaju hostovani.** `ci.yml` šalje svoje dijelove jedinice i Vitest posao na `[self-hosted, omni-ci]` samo kada je varijabla spremišta `vars.USE_VPS_TEST_RUNNER` `true`, a zatim samo za isto spremište `pull_request` se izvodi; viljuške, `merge_group` i guranje ostaju na `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Varijabla je `false`. Dana 2026-10-28 trima 4-jezgrenim `omni-ci` slušaocima je trebalo 250–270 s za `npm ci` i svaki komad jedinice je dostigao granicu posla od 30 minuta, naspram ~ 634 s za hostovanu šardu, sa kutijom pri opterećenju 17–24. Slušaoci su izbrisani. Nemojte ponovo uključivati varijablu bez slušatelja veličine jedinice.
+- **Pokrivenost jedinice treba svaki dio na jednoj putanji plaćanja.** Svaka dionica jedinice spaja vlastitu pokrivenost V8 u djelomičnu i `Coverage` posao savija 16 djelomičnih (`docs/architecture/QUALITY_GATES.md`, "Pokrivenost jedinice: spojeno po komadu"). Parcijal ne nosi dokaze transformacije, tako da `prepare-v8-coverage.mjs combine` odbija parcijale spojene pod različitim korijenima preuzimanja (`partial-checkout-roots-differ`). Sa uključenom varijablom, dijelovi zahtjeva za povlačenjem istog spremišta pokreću se na samo-hostovanim slotovima pod njihovim vlastitim `_work` putanjama, a `Coverage` provjera svakog takvog zahtjeva za povlačenjem ne uspijeva s tim odbijanjem. Prije uključivanja varijable, ili promijenite `ci.yml` tako da dijelovi jedinice ostanu hostirani (varijabla također pomiče Vitest posao), ili učinite da parcijale nose dokaz transformacije `combine` treba da projektuje jedan raspored na drugi.
+- **Nikada nemojte čistiti `/tmp` ili `_work` ručno dok je bilo koji trkač zauzet.** Provjeri pa-izbriši s razmakom između njih je način na koji je posao izgradnje uživo izgubio svoj `_work` 27.08.2026. Domar obavlja pregled i uklanjanje u jednom koraku; pusti to.
+- Zaustavljanje pokretača usred posla poništava posao (posmatrano uživo): `systemctl stop` samo kada njegov slušalac nema `Runner.Worker` dijete — i uradi to jednom komandom.
+- Tokovi rada ne smiju parkirati artefakte u `/tmp` (to je RAM). Preuzimanje na `$RUNNER_TEMP` (na disk, po pokretaču) — 1.3 GB `next-build` artefaktu je bilo potrebno 27–32 minuta da se spusti na tmpfs i 2 minute za otpremanje sa diska.
+- `.15` VPS je samo za homologaciju — nikada ne pokreće CI runnere.
 
 ## Hostirana traka (trkači hostovani na GitHubu)
 

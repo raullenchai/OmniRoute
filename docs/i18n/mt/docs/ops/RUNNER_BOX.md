@@ -56,63 +56,18 @@ Il-`KillMode=process` default tar-runner iħalli `Runner.Worker → npm → next
 
 ## Regoli operattivi
 
-- **Build wieħed ta’ Turbopack kull darba — infurzat permezz ta’ label.** Kull job li jħaddem
-  `next build` sħiħ ta’ Turbopack jimmira lejn `[self-hosted, omni-build]`, u **`omniroute-113-5`**
-  biss għandu dak il-label: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`,
-  `preview-artifact`, il-build a11y ta’ billejl (#16853) u **amd64** ta’
-  `docker-publish.yml` (webpack ġewwa BuildKit — Turbopack ikkrollja hemmhekk, run 33253576569).
-  Il-parti Docker arm64 tibqa’ fuq `ubuntu-24.04-arm`. L-amd64 ta’ `docker-publish` taqsam
-  il-grupp ta’ konkorrenza `heavy-build-main` ma’ `Build` ta’ `ci.yml`
-  (`cancel-in-progress: false`). Docker Engine irid ikun fuq `omniroute-113-5`. It-tieni slot ta’
-  Turbopack ma joqgħodx fi 78 GB (2 × 33–37 GB flimkien mal-bqija tal-magna); it-tieni slot huwa
-  sikur biss għal builds ta’ webpack.
-- **Il-Builds tal-pull requests jitħaddmu fuq infrastruttura hosted (2026-10-18).** `Build` ta’
-  `ci.yml` jilħaq `omni-build` biss għal `push` u `workflow_dispatch`; kull Build ta’
-  `pull_request` (mill-istess oriġini jew minn fork) u `merge_group` jitħaddem fuq
-  `ubuntu-latest` b’webpack. Meta kull PR mill-istess oriġini kien jintbagħat lejn is-slot, Build
-  ta’ Turbopack kien iżommu għal 29–58 min, 18-il Build baqgħu fil-kju sa 18-il siegħa, u l-Build
-  tal-push tal-linja tar-rilaxx stess kiseb is-slot darba biss minn 40 job. Fuq infrastruttura
-  hosted, l-istess Build tal-PR jieħu 8–12-il min flimkien mal-jobs l-oħra tal-PR. Turbopack,
-  il-bundler li jqassam `npm-publish`, jibqa’ jiġi eżerċitat fuq il-linja tar-rilaxx mill-build
-  a11y ta’ billejl tal-branch predefinit (04:41 UTC), minn kull Build ta’ push jew dispatch li
-  jilħaq is-slot, u minn `npm-publish` innifsu. `tests/unit/build/heavy-build-queue.test.ts`
-  jiffissa l-gate b’erba’ klawżoli.
-- **Qatt tissettja d-daqs tas-slot ta’ Turbopack taħt il-ħtieġa mkejla tiegħu.** Fit-2026-10-18
-  fis-18:06 is-slot tnaqqas minn 56G/60G għal 40G/44G biex jinħoloq spazju għal `omni-release`.
-  Il-fażi tal-kompilazzjoni baqgħet fil-`MemoryHigh` matul ir-run kollu tagħha (memory PSI `full`
-  ta’ 30–43 %), u `Runner.Listener`, li jaqsam l-istess cgroup, ma setax iġedded il-job tiegħu.
-  Is-56G/60G tas-sid mill-2026-10-17 ġew irrestawrati fl-istess jum. Taħt dak il-valur il-build ma
-  jfallix; jibda jitħabat bla waqfien, u l-job jintilef.
-- **Release-Green għandu s-slot tiegħu stess (2026-10-18).** Sa dak iż-żmien iż-żewġ
-  validazzjonijiet ta’ Release-Green kienu jitħaddmu fuq `omni-build`: ma’ kull push
-  (~10/siegħa, 97 minn 100 run ta’ push ikkanċellati f’nofs ix-xogħol f’jum wieħed) u tliet
-  sweeps sħaħ ta’ ~2 sigħat kuljum (is-sweep tal-05:29 stenna 6 sigħat għas-slot) — is-slot
-  uniku tal-build kien mgħobbi żżejjed diversi drabi u l-Builds tal-PRs mill-istess oriġini
-  stennew għal sigħat. `release-green` u `main-green` issa jimmiraw lejn `omni-release`
-  (`omniroute-113-6` biss) b’`OMNIROUTE_USE_TURBOPACK=0`, u run li jkun beda ma jibqax jiġi
-  kkanċellat minn push aktar ġdid (is-slot pendenti xorta jikkonsolida l-maltempata).
-  `tests/unit/build/runner-capacity-routing.test.ts` jiffissa r-routing, il-bidla għal webpack
-  u l-fatt li xejn fuq `omni-release` ma jibni b’Turbopack.
-- **Pool ħafif: `omni-light`.** `omniroute-113` u `omniroute-113-2` iħaddmu l-jobs ta’ billejl li
-  jeħtieġu `next build` tal-backend biss (~5–6 GB; webpack) u `lint-guard` ta’ `quality.yml`.
-  `omniroute-113` kellu `MemoryHigh=4G` sal-2026-10-18 — il-build ta’ promptfoo qatta’ 54 minuta
-  jirriklama l-memorja hemmhekk; 8 GB ineħħu t-throttling.
-- **Inqas listeners apposta.** Erba’ units ta’ OmniRoute ġew diżattivati fit-2026-08-29 — kull
-  listener addizzjonali huwa tenant ieħor għall-baġit tal-memorja ta’ hawn fuq. Il-limitu
-  massimu tal-janitor huwa 8 (`MAX_ACTIVE_RUNNERS=8` fil-cron): jgħodd kull `Runner.Listener`
-  fuq il-magna, u OmniHeuris + OmniMind iżidu tnejn mal-ħamsa tagħna.
-- **Il-jobs ta’ Unit u Vitest jibqgħu ospitati.** `ci.yml` jibgħat ix-shards tal-unit u l-job ta’ Vitest lil `[self-hosted, omni-ci]` biss meta l-varjabbli tar-repository `vars.USE_VPS_TEST_RUNNER` tkun `true`, u anki dakinhar biss għal eżekuzzjonijiet `pull_request` mill-istess repository; il-forks, `merge_group` u l-pushes jibqgħu fuq `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Il-varjabbli hija `false`. Fit-2026-10-28 tliet listeners `omni-ci` b’4 cores ħadu 250–270 s għal `npm ci` u kull shard tal-unit laħaq il-limitu ta’ 30 minuta tal-job, meta mqabbel ma’ ~634 s għal shard ospitat, bil-magna f’load ta’ 17–24. Il-listeners tħassru. Terġax tixgħel il-varjabbli mingħajr listeners ta’ daqs adattat għal shard tal-unit.
-- **Qatt tnaddaf `/tmp` jew `_work` bl-idejn waqt li xi runner ikun okkupat.** Proċess ta’
-  verifika u mbagħad tħassir b’intervall bejniethom kien kif job `Build` attiv tilef
-  il-`_work` tiegħu fis-2026-08-27. Il-janitor jagħmel il-verifika u t-tneħħija f’pass wieħed;
-  ħallih jagħmilhom.
-- Jekk twaqqaf runner f’nofs job, il-job jiġi kkanċellat (osservat direttament): uża
-  `systemctl stop` biss meta l-listener tiegħu ma jkollux child `Runner.Worker` — u agħmel dan
-  bi kmand wieħed.
-- Il-workflows ma għandhomx jaħżnu artefatti f’`/tmp` (huwa RAM). Niżżilhom f’
-  `$RUNNER_TEMP` (fuq id-diska, għal kull runner) — l-artefatt `next-build` ta’ 1.3 GB dam
-  27–32 minuta biex tniżżel fuq it-tmpfs u 2 minuti biex jittella’ mid-diska.
-- Il-VPS `.15` huwa għall-omologazzjoni biss — qatt ma jħaddem runners tas-CI.
+- **Turbopack build kull darba — infurzata b'tikketta.** Kull xogħol li jmexxi `next build` Turbopack jimmira `[self-hosted, omni-build]`, u biss**`omniroute-113-5`** iġorr dik it-tikketta: `ci.yml` `Build`, `npm-publish.yml` `publish`, `nightly-v4-build`, `preview-artifact`, the nightly a11y build (#16853) u `docker-publish.yml`** amd64** (webpack ġewwa BuildKit — Turbopack paniku hemm, run 33253576569). Ir-riġel Docker arm64 jibqa' fuq `ubuntu-24.04-arm`. `docker-publish` amd64 jaqsam il-grupp ta' konkorrenza `heavy-build-main` ma' `ci.yml` `Build` (`cancel-in-progress: false`). Docker Il-magna trid tkun fuq `omniroute-113-5`. It-tieni slot Turbopack ma joqgħodx 78 GB (2 × 33–37 GB flimkien mal-bqija tal-kaxxa); it-tieni slot huwa sikur biss għall-webpack builds.
+- **Pull-request Builds run ospitat (2026-10-18).** `ci.yml` `Build` jilħaq `omni-build` biss għal `push` u `workflow_dispatch`; kull `pull_request` (oriġni proprju jew furketta) u `merge_group` Build timxi fuq `ubuntu-latest` bil-webpack. Ma 'kull PR ta' oriġini proprja mgħoddija lejn l-islott, Turbopack Build żammha 29–58 min, 18-il Bini f'kju sa 18-il siegħa, u l-imbottatura tal-linja tar-rilaxx stess Build kisbet is-slot darba f'40 impjieg. Ospitat, l-istess PR Build jieħu 8–12-il minuta ħdejn l-impjiegi l-oħra PR. Turbopack, il-vapuri bundler `npm-publish`, jibqa’ eżerċitat fuq il-linja tar-rilaxx mill-a11y build ta’ filgħaxija tal-fergħa default (04:41 UTC), b’kull push jew dispatch Build li jilħaq is-slot, u minn `npm-publish` innifsu. `tests/unit/build/heavy-build-queue.test.ts` pins il-grada ta erba klawsoli.
+- **Qatt qies is-slot Turbopack taħt il-bżonn imkejjel tiegħu.** Nhar 2026-10-18 f'18:06 is-slot tbaxxa minn 56G/60G għal 40G/44G biex isir spazju għal `omni-release`. Il-fażi tal-kompilazzjoni poġġiet fuq `MemoryHigh` għall-ġirja kollha tagħha (memorja PSI `full` 30–43 %), u `Runner.Listener`, li jaqsam is-cgroup, ma setax iġġedded ix-xogħol tiegħu. Iż 56G/60G tas-sid tal-2026-10-17 ġie restawrat fl-istess jum. Taħt dak il-valur il-bini ma tfallix; thrashes, u l-impjieg huwa mitluf.
+- **Rilaxx-Aħdar għandu l-islott tiegħu stess (2026-10-18).** Sa dakinhar iż-żewġ validazzjonijiet Release-Green dam fuq `omni-build`: fuq kull push (~10/hour, 97 minn 100 push runs ikkanċellati f'nofs ix-xogħol f'ġurnata waħda) u tliet ~ 2 h sweeps sħaħ kuljum (l-05:29 sweep stenniet 6 h għall-islot) — oversubscribed over-slots PR -bini stenniet sigħat. `release-green` u `main-green` issa jimmiraw `omni-release` (`omniroute-113-6` biss) `OMNIROUTE_USE_TURBOPACK=0`, u ġirja mibdija m'għadhiex ikkanċellata minn spinta aktar ġdida (is-slot pendenti xorta ġġarraf il-maltemp). `tests/unit/build/runner-capacity-routing.test.ts` pins ir-routing, is-swiċċ tal-webpack u li xejn fuq `omni-release` jibni Turbopack.
+- **Light pool: `omni-light`.** `omniroute-113` u `omniroute-113-2` imexxu l-nightlies li jeħtieġu `next build` backend-only (~ 5–6 GB; webpack) u `quality.yml` `lint-guard`. `omniroute-113` kellu `MemoryHigh=4G` sa 2026-10-18 — il-build promptfoo reclamed it-triq tiegħu permezz ta '54 minuta hemmhekk; 8 GB ineħħi t-throttling.
+- **Inqas semmiegħa apposta.** Erba' OmniRoute units kienu disabled fuq 2026-08-29 — kull semmiegħ extra huwa kerrej ieħor għall-baġit tal-memorja hawn fuq. Il-limitu tal-purtinara huwa 8 (`MAX_ACTIVE_RUNNERS=8` f'cron): jgħodd kull `Runner.Listener` fuq il-kaxxa, u OmniHeuris + OmniMind żid tnejn mal-ħamsa tagħna.
+- **Unit u Vitest jobs jibqgħu ospitati.** `ci.yml` jibgħat il-frak tal-unità tiegħu u x-xogħol Vitest lil `[self-hosted, omni-ci]` biss meta l-varjabbli tar-repożitorju `vars.USE_VPS_TEST_RUNNER` hija `true`, u mbagħad biss għal runs `pull_request` tal-istess repożitorju; frieket, `merge_group` u pushes jibqgħu fuq `ubuntu-latest` (`tests/unit/vps-runner-variable-scope.test.ts`). Il-varjabbli hija `false`. Fl-2026-10-28 tliet semmiegħa `omni-ci` 4-core ħadu 250–270 s għal `npm ci` u kull shard unit laħqet il-limitu tax-xogħol ta '30 minuta, kontra ~ 634 s għal shard ospitat, bil-kaxxa f'tagħbija 17-24. Is-semmiegħa tħassru. Tixgħelx il-varjabbli lura mingħajr semmiegħa ta' daqs għal shard unit.
+- **Il-kopertura tal-unità teħtieġ kull shard fuq mogħdija waħda ta 'checkout.** Kull shard unit tgħaqqad il-kopertura V8 tagħha stess f'parzjali u l-biċċa xogħol `Coverage` tintewa s-16-il parzjali (`docs/architecture/QUALITY_GATES.md`, "Unit coverage: merged per shard"). Parzjali ma jġorr l-ebda evidenza ta 'trasformazzjoni, għalhekk `prepare-v8-coverage.mjs combine` jirrifjuta parzjali magħquda taħt għeruq ta' checkout differenti (`partial-checkout-roots-differ`). Bil-varjabbli mixgħula, il-frak ta' talba tal-ġibda tal-istess repożitorju jimxu fuq slots ospitati waħedhom taħt il-mogħdijiet `_work` tagħhom stess, u l-kontroll `Coverage` ta' kull talba tal-ġibda bħal din jonqos b'dik ir-rifjut. Qabel ma tixgħel il-varjabbli, jew ibdel `ci.yml` sabiex il-frak tal-unità jibqgħu ospitati (il-varjabbli wkoll iċċaqlaq ix-xogħol Vitest ), jew agħmel parzjali iġorr l-evidenza tat-trasformazzjoni `combine` jeħtieġ li tipproġetta tqassim fuq ieħor.
+- **Qatt ma naddaf `/tmp` jew `_work` bl-idejn waqt li xi runner ikun okkupat.** Iċċekkja imbagħad ħassar b'distakk bejn it-tnejn huwa kif xogħol ta' Bini ħaj tilef `_work` tiegħu fl-2026-08-27. Il-purtinar jagħmel il-kontroll u t-tneħħija fi stadju wieħed; ħalliha.
+- Il-waqfien ta' runner f'nofs ix-xogħol iħassar ix-xogħol (osservat live): `systemctl stop` biss meta s-semmiegħ tiegħu m'għandux `Runner.Worker` wild — u agħmel dan f'kmand wieħed.
+- Il-flussi tax-xogħol m'għandhomx jipparkjaw l-artefatti `/tmp` (huwa RAM). Niżżel fuq `$RUNNER_TEMP` (fuq disk, għal kull runner) — l-artefatt 1.3 GB `next-build` ħa 27–32 minuta biex jinżel fuq it-tmpfs u 2 minuti biex itella mid-disk.
+- Iż `.15` VPS huwa — ta' omologazzjoni biss qatt ma jmexxi CI runners.
 
 ## Korsija ospitata (runners ospitati minn GitHub)
 
